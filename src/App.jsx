@@ -1898,6 +1898,7 @@ export default function PortfolioApp() {
         rebalanceTotal,
         heroProfitAmount,
         heroProfitPct,
+        monthlySummaries,
         byType: (byType || []).map(t => ({
           key: t.key,
           label: t.label,
