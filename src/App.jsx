@@ -1593,7 +1593,14 @@ export default function PortfolioApp() {
     showToast('แก้ไขประวัติซื้อขายสำเร็จ');
   };
 
-  const requestDelete = (type, id, label) => setConfirmDeleteTarget({ type, id, label });
+    const requestDelete = (type, id, label) => {
+    let extra = {};
+    if (type === 'tradelog') {
+      const target = (tradeLogs || []).find(l => l && l.id === id);
+      if (target) extra.isSell = target.action === 'sell';
+    }
+    setConfirmDeleteTarget({ type, id, label, ...extra });
+  };
 
   const performDelete = () => {
     if (!confirmDeleteTarget) return;
@@ -3683,20 +3690,19 @@ export default function PortfolioApp() {
         </div>
       )}
 
-      {confirmDeleteTarget && (
-        <div className="pf-modal-overlay" onClick={() => setConfirmDeleteTarget(null)}>
-          <div className="pf-confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ marginBottom: 16, fontSize: 14.5 }}>ยืนยันลบ "{confirmDeleteTarget.label}"?</div>
+     {confirmDeleteTarget.type === 'tradelog' && confirmDeleteTarget.isSell && (
+            <div style={{ marginBottom: 16, fontSize: 12, color: 'var(--neg)', lineHeight: '1.4', background: 'rgba(252,165,165,0.08)', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(252,165,165,0.2)' }}>
+                ⚠️ <b>คำเตือน:</b> การลบประวัติการขายนี้ <u>จะไม่คืนจำนวนหุ้นกลับเข้าพอร์ต</u> แต่อาจส่งผลให้สถิติกำไรและเงินสดคลาดเคลื่อน
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 10 }}>
               <button className="pf-btn pf-btn-ghost" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setConfirmDeleteTarget(null)}>ยกเลิก</button>
               <button className="pf-btn" style={{ flex: 1, justifyContent: 'center', background: 'var(--neg)', color: '#fff', border: 'none' }} onClick={performDelete}>ยืนยันลบ</button>
             </div>
+           </div>
           </div>
-        </div>
       )}
-
-      {toast && <div className="pf-toast">{toast}</div>}
-
+        {toast && <div className="pf-toast">{toast}</div>}
       <MoonAssistantChat />
     </div>
   );
