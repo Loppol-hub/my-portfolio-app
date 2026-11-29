@@ -1686,47 +1686,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
       });
       await saveHoldings(nextHoldings);
 
-      const slotDate = getBiMonthlySlotDate();
-      if (slotDate) {
-        const investedVal = nextHoldings.reduce((s, h) => {
-          if (!h || h.type === 'cash') return s;
-          const currency = h.currency === 'USD' ? 'USD' : 'THB';
-          const isDr = h.instrumentType === 'dr';
-          const effRate = (currency === 'USD' && !isDr) ? getEffectiveRate(h.type, rate) : 1;
-          return s + (parseFloat(h.quantity) || 0) * (parseFloat(h.currentPrice) || 0) * effRate;
-        }, 0);
-
-            const investedCostForCash = nextHoldings.filter(h => h && h.type !== 'cash').reduce((s, h) => {
-      return s + calcAssetCostValue(h, rate); 
-    }, 0);
-        const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
-        const currentComputedCash = tc - investedCostForCash + ca;
-        const totalAssetVal = investedVal + currentComputedCash;
-        const existing = (historyRef.current || []).filter((p) => p && p.date !== slotDate && p.date >= '2026-11-30');
-        const histNext = sanitizeAndPruneHistory([...existing, { date: slotDate, value: totalAssetVal }]);
-        await saveHistory(histNext);
-      }
-
-      const yearEndSlot = getYearEndSlotDate();
-      if (yearEndSlot) {
-        const investedVal = nextHoldings.reduce((s, h) => {
-          if (!h || h.type === 'cash') return s;
-          const currency = h.currency === 'USD' ? 'USD' : 'THB';
-          const isDr = h.instrumentType === 'dr';
-          const effRate = (currency === 'USD' && !isDr) ? getEffectiveRate(h.type, rate) : 1;
-          return s + (parseFloat(h.quantity) || 0) * (parseFloat(h.currentPrice) || 0) * effRate;
-        }, 0);
-          const investedCostForCash = nextHoldings.filter(h => h && h.type !== 'cash').reduce((s, h) => {
-      return s + calcAssetCostValue(h, rate); 
-    }, 0);
-        const { totalCapital: tc2, cashAdjTotal: ca2 } = cashCtxRef.current;
-        const currentComputedCash = tc2 - investedCostForCash + ca2;
-        const totalAssetVal = investedVal + currentComputedCash;
-
-        const existingY = (yearlyHistoryRef.current || []).filter((p) => p && p.date !== yearEndSlot);
-        const yHistNext = sanitizeAndPruneYearlyHistory([...existingY, { date: yearEndSlot, value: totalAssetVal }]);
-        await saveYearlyHistory(yHistNext);
-      }
+      await saveHistoryIfNeeded(nextHoldings, rate);
 
       setFetchIssues(failedNames);
       const okCount = Object.keys(priceById).length;
@@ -1754,21 +1714,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
       }
     }
 
-    const slotDate = getBiMonthlySlotDate() || todayStr();
-    const investedVal = next.reduce((s, h) => {
-      if (!h || h.type === 'cash') return s;
-      const currency = h.currency === 'USD' ? 'USD' : 'THB';
-      const isDr = h.instrumentType === 'dr';
-      const effRate = (currency === 'USD' && !isDr) ? getEffectiveRate(h.type, rate) : 1;
-      return s + (parseFloat(h.quantity) || 0) * (parseFloat(h.currentPrice) || 0) * effRate;
-    }, 0);
-
-        const investedCostForCash = next.filter(h => h && h.type !== 'cash').reduce((s, h) => {
-      return s + calcAssetCostValue(h, rate); 
-    }, 0);
-
-    const currentComputedCash = totalCapital - investedCostForCash + cashAdjTotal;
-    const totalAssetVal = investedVal + currentComputedCash;
+    await saveHistoryIfNeeded(next, rate);
 
     showToast(`ดึงราคาสำเร็จ จำนวน ${Object.keys(updateDraft).length} ตัว`);
     closePanel();
@@ -2002,7 +1948,10 @@ const saveHistoryIfNeeded = async (list, rate) => {
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [loading, holdings, ledger, tradeLogs, history, yearlyHistory, fxRate, initialCapital, computedCash, totalInvestedValue, totalInvestedCost, totalGain, totalGainPct, cashRatio, performanceTotal, totalDividendAmount, rebalanceTotal, heroProfitAmount, heroProfitPct, byType, enriched, realizedPnLByType, lastUpdated]);
+  }, [loading, holdings, ledger, tradeLogs, history, yearlyHistory, fxRate, initialCapital, computedCash, totalInvestedValue, 
+      totalInvestedCost, totalGain, totalGainPct, cashRatio, performanceTotal, totalDividendAmount, rebalanceTotal, 
+      heroProfitAmount, heroProfitPct, byType, enriched, realizedPnLByType, lastUpdated,displayTotalValue, excludedTypes, 
+      cashPctOfTotal, monthlySummaries, totalCapital]);
   return (
     <div className="pf-root">
       <style>{`
