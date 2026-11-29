@@ -466,7 +466,23 @@ export default function PortfolioApp() {
     setPanel('cashManage');
     showToast('บันทึกสำเร็จ');
   };
+const saveHistoryIfNeeded = async (list, rate) => {
+  const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
+  const invested = (list || []).reduce((s, h) => s + calcAssetMarketValue(h, rate), 0);
+  const cost = (list || []).reduce((s, h) => s + calcAssetCostValue(h, rate), 0);
+  const totalAssetVal = invested + (tc - cost + ca);
 
+  const slot = getCurrentSlotDate();
+  const hist = historyRef.current || [];
+  if (slot && !hist.some((p) => p && p.date === slot)) {
+    await saveHistory([...hist, { date: slot, value: totalAssetVal }]);
+  }
+  const ySlot = getYearEndSlotDate();
+  if (ySlot) {
+    const yh = (yearlyHistoryRef.current || []).filter((p) => p && p.date !== ySlot);
+    await saveYearlyHistory([...yh, { date: ySlot, value: totalAssetVal }]);
+  }
+};
   const [ledgerSearchQuery, setLedgerSearchQuery] = useState('');
 
   const [graphModeTotal, setGraphModeTotal] = useState('all');
