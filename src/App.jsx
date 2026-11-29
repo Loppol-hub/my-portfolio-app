@@ -196,18 +196,25 @@ function ExplodedPie3D({ data, rx = 88, depth = 20, explode = 7 }) {
   const topPt = (theta, ox, oy) => ({ x: ox + rx * Math.sin(theta), y: oy - ry * Math.cos(theta) });
   const botPt = (theta, ox, oy) => { const p = topPt(theta, ox, oy); return { x: p.x, y: p.y + depth }; };
 
-  let cursor = 0;
-  const slices = safeData.map((d) => {
-    const val = Number(d?.value) || 0;
-    const frac = total > 0 ? val / total : 0;
-    const a0 = cursor;
-    const a1 = cursor + frac * Math.PI * 2;
-    cursor = a1;
-    const mid = (a0 + a1) / 2;
-    const ox = cx + Math.sin(mid) * explode;
-    const oy = cy - Math.cos(mid) * explode * (ry / rx);
-    return { ...d, a0, a1, mid, frac, ox, oy };
-  });
+  const cleanedData = (safeData || []).map(d => ({
+  ...d,
+  value: Math.max(0, Number(d?.value) || 0)
+})).filter(d => d.value > 0);
+
+const totalCleaned = cleanedData.reduce((sum, d) => sum + d.value, 0);
+
+let cursor = 0;
+const slices = cleanedData.map((d) => {
+  let frac = totalCleaned > 0 ? d.value / totalCleaned : 0;
+  if (frac >= 0.9999 || cleanedData.length === 1) frac = 0.99999;
+  const a0 = cursor;
+  const a1 = cursor + frac * Math.PI * 2;
+  cursor = a1;
+  const mid = (a0 + a1) / 2;
+  const ox = cx + Math.sin(mid) * explode;
+  const oy = cy - Math.cos(mid) * explode * (ry / rx);
+  return { ...d, a0, a1, mid, frac, ox, oy };
+});
 
   const FRONT_START = Math.PI / 2, FRONT_END = Math.PI * 1.5;
   const sidePaths = slices.map((sl) => {
@@ -1769,17 +1776,6 @@ useEffect(() => {
 
     const currentComputedCash = totalCapital - investedCostForCash + cashAdjTotal;
     const totalAssetVal = investedVal + currentComputedCash;
-
-    const existing = (history || []).filter((p) => p && p.date !== slotDate && p.date >= '2026-11-30');
-    const histNext = sanitizeAndPruneHistory([...existing, { date: slotDate, value: totalAssetVal }]);
-    saveHistory(histNext);
-
-    const yearEndSlot = getYearEndSlotDate();
-    if (yearEndSlot) {
-      const existingY = (yearlyHistory || []).filter((p) => p && p.date !== yearEndSlot);
-      const yHistNext = sanitizeAndPruneYearlyHistory([...existingY, { date: yearEndSlot, value: totalAssetVal }]);
-      saveYearlyHistory(yHistNext);
-    }
 
     showToast(`ดึงราคาสำเร็จ จำนวน ${Object.keys(updateDraft).length} ตัว`);
     closePanel();
