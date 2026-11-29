@@ -95,8 +95,6 @@ const sanitizeAndPruneYearlyHistory = (histList) => {
 
 const getBiMonthlySlotDate = () => {
   const now = new Date();
-  if (now.getHours() < 23) return null;
-
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
   const day = now.getDate();
@@ -120,7 +118,8 @@ const getYearEndSlotDate = () => {
   const m = now.getMonth() + 1;
   const d = now.getDate();
   const h = now.getHours();
-  if (m === 12 && d === 31 && h >= 23) {
+  if (m === 12 && d === 31) {
+
     return `${y}-12-31`;
   }
   return null;
@@ -341,6 +340,20 @@ const getDynamicDomain = (currentVal, baseVal) => {
   return [Math.floor(min / 5000) * 5000, Math.ceil(max / 5000) * 5000];
 };
 
+const APP_START_DATE = '2026-11-30';
+const getCurrentSlotDate = (now = new Date()) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+  const lastDay = new Date(y, m, 0).getDate();
+  let slot;
+  if (d >= lastDay) slot = `${y}-${pad(m)}-${pad(lastDay)}`;
+  else if (d >= 15) slot = `${y}-${pad(m)}-15`;
+  else {
+    const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+    slot = `${py}-${pad(pm)}-${pad(new Date(py, pm, 0).getDate())}`;
+  }
+  return slot >= APP_START_DATE ? slot : null;
+};
 export default function PortfolioApp() {
   const [activeTab, setActiveTab] = useState(3);
   const [holdings, setHoldings] = useState([]);
