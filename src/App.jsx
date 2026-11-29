@@ -998,58 +998,98 @@ export default function PortfolioApp() {
   };
 
     const getAssetLots = (assetId, currentQty, currentPrice, assetCurrency, assetType, instrumentType) => {
-    try {
-      const targetHolding = (holdings || []).find(h => h && h.id === assetId);
-      if (!targetHolding) return [];
+  try {
+    const targetHolding = (holdings || []).find(h => h && h.id === assetId);
+    if (!targetHolding) return [];
 
-      // ดึงประวัติการซื้อ (buy) ของสินทรัพย์นี้จาก tradeLogs เพื่อใช้วันที่จริงที่บันทึกไว้
-      const assetLogs = (tradeLogs || []).filter(l => l && l.assetId === assetId && l.action === 'buy');
-      const isDr = instrumentType === 'dr';
-      const isUsd = assetCurrency === 'USD' && !isDr;
+    // 1. ดึงประวัติซื้อและขาย เรียงตามลำดับวันที่จากเก่าไปใหม่
+    const assetBuyLogs = (tradeLogs || [])
+      .filter(l => l && l.assetId === assetId && l.action === 'buy')
+      .sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id || '').localeCompare(String(b.id || '')));
+    
+    const assetSellLogs = (tradeLogs || [])
+      .filter(l => l && l.assetId === assetId && l.action === 'sell')
+      .sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id || '').localeCompare(String(b.id || '')));
 
-      if (assetLogs.length > 0) {
-        return assetLogs.map(log => {
-          const logQty = parseFloat(log.quantity) || 0;
-          const logPrice = parseFloat(log.price) || 0;
-          const logFx = (log.currency === 'USD' && log.assetType !== 'th_stock' && log.instrumentType !== 'dr') ? (parseFloat(log.tradeFx) || fxRate) : 1;
-          const logCostThb = log.totalCostThb !== undefined ? log.totalCostThb : (logQty * logPrice * logFx);
-          const gainPct = logCostThb > 0 ? ((logQty * currentPrice * (isUsd ? getEffectiveRate(assetType, fxRate) : 1) - logCostThb) / logCostThb) * 100 : 0;
+    const isDr = instrumentType === 'dr';
+    const isUsd = assetCurrency === 'USD' && !isDr;
 
-          return {
-            date: log.date || todayStr(),
-            qty: logQty,
-            price: logPrice,
-            currency: log.currency,
-            tradeFx: log.tradeFx || fxRate,
-            instrumentType: log.instrumentType,
-            days: calcDaysAgo(log.date || todayStr()),
-            gainPct,
-            isUsd
-          };
-        });
+    // 2. แปลงประวัติซื้อให้เป็นรายการ Lot ตั้งต้น
+    let lots = assetBuyLogs.map(log => {
+      const logQty = parseFloat(log.quantity) || 0;
+      const logPrice = parseFloat(log.price) || 0;
+      const logFx = (log.currency === 'USD' && log.assetType !== 'th_stock' && log.instrumentType !== 'dr') ? (parseFloat(log.tradeFx) || fxRate) : 1;
+      const originalCostThb = log.totalCostThb !== undefined ? log.totalCostThb : (logQty * logPrice * logFx);
+      
+      return {
+        date: log.date || todayStr(),
+        qty: logQty,
+        originalQty: logQty,
+        price: logPrice,
+        currency: log.currency,
+        tradeFx: log.tradeFx || fxRate,
+        instrumentType: log.instrumentType,
+        originalCostThb,
+        isUsd
+      };
+    });
+
+    // 3. นำประวัติการขายมาหักลบออกจาก Lot เก่าสุดก่อน (FIFO)
+    assetSellLogs.forEach(sellLog => {
+      let sellQty = parseFloat(sellLog.quantity) || 0;
+      while (sellQty > 0 && lots.length > 0) {
+        const firstLot = lots[0];
+        if (firstLot.qty <= sellQty) {
+          sellQty -= firstLot.qty;
+          lots.shift(); // ขายหมด Lot นี้ เอาออกจากรายการ
+        } else {
+          firstLot.qty -= sellQty; // ขายบางส่วน ลดจำนวนใน Lot ลง
+          sellQty = 0;
+        }
       }
+    });
 
-      // กรณีสำรองถ้าไม่มีประวัติใน tradeLogs
+    // 4. กรณีสำรองถ้าไม่มีประวัติซื้อใน tradeLogs ให้ใช้ข้อมูลภาพรวมปัจจุบันแทน
+    if (lots.length === 0 && currentQty > 0) {
       const hQty = parseFloat(targetHolding.quantity) || 0;
       const hCostThb = targetHolding.totalCostThb !== undefined && targetHolding.totalCostThb !== null 
         ? targetHolding.totalCostThb 
-        : (hQty * (parseFloat(targetHolding.avgCost) || 0) * (targetHolding.currency === 'USD' && targetHolding.instrumentType !== 'dr' ? (targetHolding.createdFxRate || fxRate) : 1));
-      
-      return [{
+        : (hQty * (parseFloat(targetHolding.avgCost) || 0) * (isUsd ? (targetHolding.createdFxRate || fxRate) : 1));
+      lots = [{
         date: targetHolding.lastUpdated || todayStr(),
         qty: hQty,
+        originalQty: hQty,
         price: targetHolding.avgCost,
         currency: targetHolding.currency,
         tradeFx: targetHolding.createdFxRate || fxRate,
         instrumentType: targetHolding.instrumentType,
-        days: calcDaysAgo(targetHolding.lastUpdated || todayStr()),
-        gainPct: hCostThb > 0 ? ((hQty * currentPrice * (isUsd ? getEffectiveRate(assetType, fxRate) : 1) - hCostThb) / hCostThb) * 100 : 0,
+        originalCostThb: hCostThb,
         isUsd
       }];
-    } catch (e) {
-      return [];
     }
-  };
+
+    // 5. คำนวณผลกำไร/ขาดทุน (%) ของแต่ละ Lot ที่เหลืออยู่จริง
+    return lots.map(lot => {
+      const lotCostThb = lot.originalQty > 0 ? (lot.originalCostThb * (lot.qty / lot.originalQty)) : 0;
+      const marketValThb = lot.qty * currentPrice * (lot.isUsd ? getEffectiveRate(assetType, fxRate) : 1);
+      const gainPct = lotCostThb > 0 ? ((marketValThb - lotCostThb) / lotCostThb) * 100 : 0;
+
+      return {
+        date: lot.date,
+        qty: lot.qty,
+        price: lot.price,
+        currency: lot.currency,
+        tradeFx: lot.tradeFx,
+        instrumentType: lot.instrumentType,
+        days: calcDaysAgo(lot.date),
+        gainPct,
+        isUsd: lot.isUsd
+      };
+    });
+  } catch (e) {
+    return [];
+  }
+};
 
   const fetchFxRateValue = async () => {
     const url = backendUrlRef.current;
