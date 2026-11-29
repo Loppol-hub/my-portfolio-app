@@ -710,7 +710,51 @@ export default function PortfolioApp() {
     });
     return pnlMap;
   }, [tradeLogs, fxRate]);
+  
+    const monthlySummaries = useMemo(() => {
+    const map = {};
+    (tradeLogs || []).forEach(log => {
+      if (!log || !log.date) return;
+      const ym = String(log.date).slice(0, 7); // 'YYYY-MM'
+      if (!map[ym]) {
+        map[ym] = {
+          month: ym,
+          buyCount: 0,
+          buyVolumeThb: 0,
+          buyFeeThb: 0,
+          sellCount: 0,
+          sellVolumeThb: 0,
+          sellFeeThb: 0,
+          realizedPnLThb: 0
+        };
+      }
+      const logFx = (log.currency === 'USD' && log.assetType !== 'th_stock' && log.instrumentType !== 'dr') ? (parseFloat(log.tradeFx) || fxRate) : 1;
+      const qty = parseFloat(log.quantity) || 0;
+      const price = parseFloat(log.price) || 0;
+      const subtotalThb = (log.currency === 'USD' && log.instrumentType !== 'dr') ? (qty * price * logFx) : (qty * price);
+      const feeThb = log.feeThbRecord || 0;
 
+      if (log.action === 'buy') {
+        map[ym].buyCount += 1;
+        map[ym].buyVolumeThb += subtotalThb;
+        map[ym].buyFeeThb += feeThb;
+      } else if (log.action === 'sell') {
+        map[ym].sellCount += 1;
+        map[ym].sellVolumeThb += subtotalThb;
+        map[ym].sellFeeThb += feeThb;
+
+        let pnlThb = log.pnlThb !== undefined ? log.pnlThb : ((log.currency === 'USD' || log.assetType === 'foreign_stock') ? ((parseFloat(log.pnl) || 0) * logFx) : (parseFloat(log.pnl) || 0));
+        const effInst = getEffectiveInstrumentType(log.assetType, log.instrumentType);
+        const excludeFee = isFeeExcludedFromAssetCost(log.assetType, effInst);
+        if (excludeFee && feeThb) {
+          pnlThb -= feeThb;
+        }
+        map[ym].realizedPnLThb += pnlThb;
+      }
+    });
+    return Object.values(map).sort((a, b) => b.month.localeCompare(a.month));
+  }, [tradeLogs, fxRate]);
+  
   const recentLedger = useMemo(() => {
     let list = Array.isArray(combinedLedger) ? combinedLedger.slice().sort((a, b) => (b?.date || '').localeCompare(a?.date || '') || String(b?.id || '').localeCompare(String(a?.id || ''))) : [];
     const q = ledgerSearchQuery.trim().toLowerCase();
