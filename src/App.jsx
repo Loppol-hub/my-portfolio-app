@@ -1173,6 +1173,7 @@ useEffect(() => {
       const next = { ...updateDraft };
       const failedNames = [];
       let okCount = 0;
+      let currentFx = typeof fxRate === 'number' ? fxRate : 1; 
       (data.results || []).forEach((r) => {
         if (!r) return;
         if (r.id === '__fx__') {
@@ -1180,6 +1181,7 @@ useEffect(() => {
             setFxRate(r.price);
             setFxDraft(String(r.price));
             window.storage.set('fx-usdthb', String(r.price), false).catch(() => {});
+            currentFx = r.price; 
           }
           return;
         }
@@ -1187,7 +1189,7 @@ useEffect(() => {
           okCount++;
           const holding = eligible.find((x) => x && x.id === r.id);
           let updatedPrice = r.price;
-          if (holding && holding.type === 'crypto' && holding.currency === 'THB') { updatedPrice = r.price * fxRate; }
+          if (holding && holding.type === 'crypto' && holding.currency === 'THB') { updatedPrice = r.price *currentFx; }
           next[r.id] = String(updatedPrice);
         } else {
           const h = eligible.find((x) => x && x.id === r.id);
