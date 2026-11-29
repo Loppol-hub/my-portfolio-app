@@ -3563,16 +3563,16 @@ const saveHistoryIfNeeded = async (list, rate) => {
                           <span className="pf-mono" style={{ fontSize: '12px', color: 'var(--muted)' }}>{thaiDateAD(log.date)}</span>
                           <button style={{ background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: '2px' }} onClick={() => {
                             setEditingLog(log);
-                            setTradeLogForm({
+                              setTradeLogForm({
                                 quantity: String(log.quantity ?? ''),
                                 price: String(log.price ?? ''),
-                                fee: String(log.feeThbRecord ?? log.fee ?? ''),   
-                                pnl: String(log.pnlThb ?? log.pnl ?? ''),         
+                                fee: String(log.feeThbRecord ?? (isUsdAsset ? (log.fee || 0) * fxRate : (log.fee || ''))),
+                                pnl: String(log.pnlThb ?? (isUsdAsset ? (log.pnl || 0) * fxRate : (log.pnl || ''))),
                                 date: log.date || todayStr(),
                                 note: log.note || ''
-                            });
+                              });
 
-                          }} title="แก้ไขประวัติ"><Pencil size={14} /></button>
+                         }} title="แก้ไขประวัติ"><Pencil size={14} /></button>
                           <button style={{ background: 'transparent', border: 'none', color: 'var(--neg)', cursor: 'pointer', padding: '2px' }} onClick={() => requestDelete('tradelog', log.id, log.assetName)} title="ลบประวัติ"><Trash2 size={14} /></button>
                         </div>
                       </div>
