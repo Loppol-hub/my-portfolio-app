@@ -462,20 +462,43 @@ export default function PortfolioApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
-  const eveningFiredRef = useRef(null);
-  useEffect(() => {
-    const checkEvening = () => {
+ // ตรวจสอบและบันทึกประวัติอัตโนมัติทันทีเมื่อเปิดแอป (ถ้ายังไม่มีข้อมูลรอบปัจจุบัน)
+useEffect(() => {
+  const checkAndSaveOnOpen = async () => {
+    try {
       const now = new Date();
-      const todayKey = todayStr();
-      if (now.getHours() >= 23 && eveningFiredRef.current !== todayKey) {
-        eveningFiredRef.current = todayKey;
-        runAutoPriceUpdate();
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const day = now.getDate();
+      const lastDay = new Date(y, m, 0).getDate();
+      
+      let slotDate = null;
+      if (day >= 15 && day < lastDay) {
+        slotDate = `${y}-${String(m).padStart(2, '0')}-15`;
+      } else {
+        const prevMonth = day < 15 ? m - 1 : m;
+        const prevYear = day < 15 && m === 1 ? y - 1 : y;
+        const targetLastDay = new Date(prevYear, prevMonth, 0).getDate();
+        slotDate = `${prevYear}-${String(prevMonth).padStart(2, '0')}-${String(targetLastDay).padStart(2, '0')}`;
       }
-    };
-    const interval = setInterval(checkEvening, 60000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+      // ถ้าผ่านวันเริ่มต้นโปรเจกต์ (APP_START_DATE) และยังไม่มีประวัติรอบนี้ ให้รันอัปเดตราคาและบันทึก
+      if (slotDate && slotDate >= APP_START_DATE) {
+        const exists = (history || []).some(p => p && p.date === slotDate);
+        if (!exists) {
+          // เรียกฟังก์ชันอัปเดตราคาและบันทึกประวัติที่คุณมีอยู่แล้ว
+          if (typeof runAutoPriceUpdate === 'function') {
+            await runAutoPriceUpdate();
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error auto-saving history on open:', err);
+    }
+  };
+
+  checkAndSaveOnOpen();
+}, []); // ให้ทำงานครั้งเดียวตอนเปิดแอป
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
 
