@@ -62,7 +62,13 @@ const isFeeExcludedFromAssetCost = (type, instrumentType) => {
   if (type === 'crypto') return false;
   return true;
 };
-
+const getSellPnlNetThb = (log, fxRateVal) => {
+  const isUsd = log.currency === 'USD' && log.assetType !== 'th_stock' && log.instrumentType !== 'dr';
+  const fx = isUsd ? (parseFloat(log.tradeFx) || fxRateVal) : 1;
+  const raw = log.pnlThb !== undefined ? Number(log.pnlThb) : (parseFloat(log.pnl) || 0) * fx;
+  const excl = isFeeExcludedFromAssetCost(log.assetType, getEffectiveInstrumentType(log.assetType, log.instrumentType));
+  return excl ? raw - (parseFloat(log.feeThbRecord) || 0) : raw;
+};
 const sanitizeAndPruneHistory = (histList) => {
   if (!Array.isArray(histList)) return [];
   const map = {};
@@ -715,14 +721,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
         if (t === 'th_stock' && log.instrumentType === 'dr') {
           t = 'foreign_stock';
         }
-        const logFx = (log.currency === 'USD' && log.assetType !== 'th_stock' && log.instrumentType !== 'dr') ? (parseFloat(log.tradeFx) || fxRate) : 1;
-        let pnlThb = log.pnlThb !== undefined ? log.pnlThb : ((log.currency === 'USD' || t === 'foreign_stock') ? ((parseFloat(log.pnl) || 0) * logFx) : (parseFloat(log.pnl) || 0));
-        
-        const effInst = getEffectiveInstrumentType(log.assetType, log.instrumentType);
-        const excludeFee = isFeeExcludedFromAssetCost(log.assetType, effInst);
-        if (excludeFee && log.feeThbRecord) {
-          pnlThb -= log.feeThbRecord;
-        }
+    const pnlThb = getSellPnlNetThb(log, fxRate);
 
         if (!isNaN(pnlThb)) {
           pnlMap[t] = (pnlMap[t] || 0) + pnlThb;
@@ -1862,13 +1861,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
     let totalPnlThb = 0;
     matchingLogs.forEach(l => {
       if (!l) return;
-      const logFx = (l.currency === 'USD' && l.assetType !== 'th_stock' && l.instrumentType !== 'dr') ? (l.tradeFx ? parseFloat(l.tradeFx) : fxRate) : 1;
-      let pnlVal = l.pnlThb !== undefined ? l.pnlThb : (l.pnl || 0) * logFx;
-      const effInst = getEffectiveInstrumentType(l.assetType, l.instrumentType);
-      const excludeFee = isFeeExcludedFromAssetCost(l.assetType, effInst);
-      if (excludeFee && l.feeThbRecord) {
-        pnlVal -= l.feeThbRecord;
-      }
+      let pnlVal = getSellPnlNetThb(l, fxRate);
       totalPnlThb += pnlVal;
     });
     const assetName = matchingLogs[0]?.assetName || '';
@@ -3557,11 +3550,9 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     ? log.feeThbRecord 
                     : (log.isFeeThb ? (parseFloat(log.fee) || 0) : (isUsdAsset ? (parseFloat(log.fee) || 0) * logFx : (parseFloat(log.fee) || 0)));
                   
-                       let displayPnl = log.pnlThb !== undefined ? log.pnlThb : ((log.pnl !== undefined) ? (isUsdAsset ? (log.pnl * logFx) : log.pnl) : undefined);
-                const effInst = getEffectiveInstrumentType(log.assetType, log.instrumentType);
-                const excludeFee = isFeeExcludedFromAssetCost(log.assetType, effInst);
+                let displayPnl = getSellPnlNetThb(log, fxRate);
 
-                  return (
+                return (
                     <div key={log.id} style={{ background: 'var(--surface-alt)', border: '1px solid var(--divider)', borderRadius: '10px', padding: '10px 12px', fontSize: '13px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
