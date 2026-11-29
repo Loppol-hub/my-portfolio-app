@@ -3,6 +3,9 @@ import { Plus, Pencil, Trash2, RefreshCw, X, TrendingUp, TrendingDown, Inbox, Za
 import { LineChart, Line, BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, LabelList } from 'recharts';
 import MoonAssistantChat from './MoonAssistantChat';
 
+const getEffectiveRate = (type, rate) => {
+  return parseFloat(rate) || 36.5;
+};
 const calcAssetMarketValue = (h, fxRateVal) => {
   if (!h || h.type === 'cash') return 0;
   const qty = parseFloat(h.quantity) || 0;
