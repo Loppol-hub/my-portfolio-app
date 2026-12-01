@@ -351,14 +351,13 @@ const getCurrentSlotDate = (now = new Date()) => {
   const pad = (n) => String(n).padStart(2, '0');
   const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
   const lastDay = new Date(y, m, 0).getDate();
-  let slot;
-  if (d >= lastDay) slot = `${y}-${pad(m)}-${pad(lastDay)}`;
-  else if (d >= 15) slot = `${y}-${pad(m)}-15`;
-  else {
-    const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
-    slot = `${py}-${pad(pm)}-${pad(new Date(py, pm, 0).getDate())}`;
+  
+  // บันทึกและล็อกค่าเฉพาะ "วันสิ้นเดือน" เท่านั้น
+  if (d === lastDay) {
+    const slot = `${y}-${pad(m)}-${pad(lastDay)}`;
+    return slot >= APP_START_DATE ? slot : null;
   }
-  return slot >= APP_START_DATE ? slot : null;
+  return null;
 };
 export default function PortfolioApp() {
   const [activeTab, setActiveTab] = useState(3);
@@ -862,25 +861,38 @@ const saveHistoryIfNeeded = async (list, rate) => {
   }, [holdings]);
 
   const historyMonthly = useMemo(() => {
-    const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
-    const slice72 = valid.slice(-72);
-    if (slice72.length === 0) {
-      return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue }];
-    }
-    return slice72.map(h => {
-      const [yyyy, mm, dd] = (h.date || '').split('-');
-      const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-      const mName = months[parseInt(mm, 10) - 1] || '';
-      const yShort = (yyyy || '').slice(-2);
-      const dayNum = parseInt(dd, 10);
-      const labelStr = dayNum === 15 ? `15 ${mName}${yShort}` : `${mName}${yShort}`;
-      return {
-        rawDate: h.date,
-        date: labelStr,
-        value: h.value
-      };
-    });
-  }, [history, displayTotalValue]);
+  const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
+  
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const currentYm = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  
+  // กรองเอาข้อมูลเดือนปัจจุบันออกชั่วคราว เพื่อนำค่าปัจจุบันแบบเรียลไทม์มาแสดงเป็นจุดล่าสุดแทน
+  const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
+  const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-72);
+
+  if (slice72.length === 0) {
+    return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue }];
+  }
+
+  return slice72.map((h) => {
+    const [yyyy, mm] = (h.date || '').split('-');
+    const mName = months[parseInt(mm, 10) - 1] || '';
+    const yShort = (yyyy || '').slice(-2);
+    const labelStr = `${mName}${yShort}`;
+    
+    // ถ้าเป็นเดือนปัจจุบัน ให้ใช้ค่าเรียลไทม์ (displayTotalValue) ทันที
+    const isCurrentMonth = `${yyyy}-${mm}` === currentYm;
+    const val = isCurrentMonth ? displayTotalValue : h.value;
+
+    return {
+      rawDate: h.date,
+      date: labelStr,
+      value: val
+    };
+  });
+}, [history, displayTotalValue]);
 
   const historyYearlyIndependent = useMemo(() => {
     const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
@@ -2256,7 +2268,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                           <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟกำไร/ขาดทุน (หุ้นไทย)</span>
                           <div style={{ display: 'flex', gap: '4px' }}>
-                            <button className={graphModeTh === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTh('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>ตั้งแต่เริ่มต้น</button>
+                            <button className={graphModeTh === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTh('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                             <button className={graphModeTh === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTh('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                           </div>
                         </div>
@@ -2447,7 +2459,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                           <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟกำไร/ขาดทุน (หุ้นนอก)</span>
                           <div style={{ display: 'flex', gap: '4px' }}>
-                            <button className={graphModeUs === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeUs('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>ตั้งแต่เริ่มต้น</button>
+                            <button className={graphModeUs === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeUs('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                             <button className={graphModeUs === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeUs('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                           </div>
                         </div>
@@ -2696,7 +2708,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟมูลค่าสินทรัพย์ / ทุนเริ่มต้น</span>
                     <div style={{ display: 'flex', gap: '4px' }}>
-                      <button className={graphModeTotal === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTotal('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>ตั้งแต่เริ่มต้น</button>
+                      <button className={graphModeTotal === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTotal('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                       <button className={graphModeTotal === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTotal('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                     </div>
                   </div>
@@ -2729,7 +2741,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟกำไร/ขาดทุน เทียบกับต้นทุน</span>
                     <div style={{ display: 'flex', gap: '4px' }}>
-                      <button className={graphModeGain === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeGain('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>ตั้งแต่เริ่มต้น</button>
+                      <button className={graphModeGain === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeGain('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                       <button className={graphModeGain === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeGain('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                     </div>
                   </div>
