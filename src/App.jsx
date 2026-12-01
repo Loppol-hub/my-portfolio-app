@@ -2366,10 +2366,10 @@ const saveHistoryIfNeeded = async (list, rate) => {
                                 </div>
                               </div>
 
-                          {isExpanded && lots.length > 0 && (
-                      <div style={{ background: 'rgba(0,0,0,0.25)', padding: '10px 12px', borderRadius: '10px', margin: '6px 0 12px', border: '1px solid var(--divider)' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginBottom: '8px', fontWeight: '600' }}>ไม้ที่ถืออยู่ ({lots.length})</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--muted)', paddingBottom: '4px', borderBottom: '1px solid rgba(255,255,255,0.08)', margin: '6px 0' }} className="pf-mono">
+                                  {isExpanded && lots.length > 0 && (
+        <div style={{ background: 'rgba(0,0,0,0.25)', padding: '10px 12px', borderRadius: '10px', margin: '6px 0 12px', border: '1px solid var(--divider)' }}>
+          <div style={{ fontSize: '11px', color: 'var(--muted)', marginBottom: '8px', fontWeight: '600' }}>ไม้ที่ถืออยู่ ({lots.length})</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--muted)', paddingBottom: '4px', borderBottom: '1px solid rgba(255,255,255,0.08)', margin: '6px 0' }} className="pf-mono">
             <span style={{ minWidth: '85px' }}>วันที่ซื้อ</span>
             <span style={{ textAlign: 'center', flex: 1 }}>จำนวน</span>
             <span style={{ textAlign: 'right', flex: 1 }}>ราคา/หน่วย</span>
