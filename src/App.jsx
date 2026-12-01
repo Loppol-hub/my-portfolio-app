@@ -2389,9 +2389,16 @@ const saveHistoryIfNeeded = async (list, rate) => {
           </div>
         </div>
       )}
-    </div>
-  </div>
-</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}    
        
           {/* ================= 2. หุ้นนอก & DR & ETF ================= */}
           {activeTab === 2 && (
