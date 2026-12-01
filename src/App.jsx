@@ -80,7 +80,7 @@ const sanitizeAndPruneHistory = (histList) => {
   return Object.keys(map)
     .sort()
     .filter(date => date >= '2026-11-30')
-    .slice(-72)
+    .slice(-12)
     .map(date => ({ date, value: map[date] }));
 };
 
@@ -870,7 +870,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
   
   // กรองเอาข้อมูลเดือนปัจจุบันออกชั่วคราว เพื่อนำค่าปัจจุบันแบบเรียลไทม์มาแสดงเป็นจุดล่าสุดแทน
   const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
-  const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-72);
+  const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-12);
 
   if (slice72.length === 0) {
     return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue }];
@@ -895,7 +895,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
 }, [history, displayTotalValue]);
 
   const historyYearlyIndependent = useMemo(() => {
-    const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
+    const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || '').slice(-10));
     if (valid.length === 0) {
       const currentYr = String(new Date().getFullYear());
       return [{ date: currentYr, value: displayTotalValue }];
