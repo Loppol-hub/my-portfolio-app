@@ -2208,7 +2208,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
             </div>
           )}
 
-          {/* ================= 1. หุ้นไทย ================= */}
+                    {/* ================= 1. หุ้นไทย ================= */}
           {activeTab === 1 && (
             <div>
               <div style={{ fontFamily: 'Fraunces, serif', fontWeight: 600, fontSize: '15.5px', color: 'var(--text)', margin: '0 0 14px 2px', display: 'flex', alignItems: 'center', gap: '7px' }}>
@@ -2272,17 +2272,18 @@ const saveHistoryIfNeeded = async (list, rate) => {
                             <button className={graphModeTh === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTh('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                           </div>
                         </div>
-                       <div className="pf-spark" style={{ overflowX: 'auto', paddingBottom: '4px' }}>
-                        <div style={{ width: `${Math.max(300, chartDataTh.length * 55)}px`, height: '100%', minHeight: '170px' }}>
-                          <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={chartDataTh}>
-                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
-                              <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
-                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า' : 'ต้นทุน']} />
-                              <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
-                              <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
-                            </LineChart>
-                          </ResponsiveContainer>
+                        <div className="pf-spark" style={{ overflowX: 'auto', paddingBottom: '4px' }}>
+                          <div style={{ width: `${Math.max(300, chartDataTh.length * 55)}px`, height: '100%', minHeight: '170px' }}>
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={chartDataTh}>
+                                <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
+                                <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                                <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า' : 'ต้นทุน']} />
+                                <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
+                                <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
                         </div>
                       </div>
 
@@ -2366,29 +2367,29 @@ const saveHistoryIfNeeded = async (list, rate) => {
                                 </div>
                               </div>
 
-                                  {isExpanded && lots.length > 0 && (
-        <div style={{ background: 'rgba(0,0,0,0.25)', padding: '10px 12px', borderRadius: '10px', margin: '6px 0 12px', border: '1px solid var(--divider)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--muted)', marginBottom: '8px', fontWeight: '600' }}>ไม้ที่ถืออยู่ ({lots.length})</div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--muted)', paddingBottom: '4px', borderBottom: '1px solid rgba(255,255,255,0.08)', margin: '6px 0' }} className="pf-mono">
-            <span style={{ minWidth: '85px' }}>วันที่ซื้อ</span>
-            <span style={{ textAlign: 'center', flex: 1 }}>จำนวน</span>
-            <span style={{ textAlign: 'right', flex: 1 }}>ราคา/หน่วย</span>
-            <span style={{ textAlign: 'right', minWidth: '70px' }}>กำไร/ขาดทุน</span>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {lots.map((lot, idx) => (
-              <div key={idx} style={{ background: 'var(--surface-alt)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '8px', padding: '6px 8px', fontSize: '11.5px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--gold)', minWidth: '85px' }}>{ThaiDateAD(lot?.date)} <span style={{ color: 'var(--muted)', fontSize: '10px' }}>({lot?.days || 0}ธ)</span></span>
-                <span style={{ textAlign: 'center', flex: 1 }}><b>{fmt(lot?.qty, 2, isCrypto)}</b></span>
-                <span style={{ textAlign: 'right', flex: 1 }}><b>{fmt(lot?.price, 2)}</b></span>
-                <span className={(lot?.gainPct || 0) >= 0 ? 'pf-chip-pos' : 'pf-chip-neg'} style={{ fontWeight: '600', textAlign: 'right', minWidth: '70px' }}>
-                  {(lot?.gainPct || 0) >= 0 ? '+' : ''}{fmt(lot?.gainPct, 2)}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                              {isExpanded && lots.length > 0 && (
+                                <div style={{ background: 'rgba(0,0,0,0.25)', padding: '10px 12px', borderRadius: '10px', margin: '6px 0 12px', border: '1px solid var(--divider)' }}>
+                                  <div style={{ fontSize: '11px', color: 'var(--muted)', marginBottom: '8px', fontWeight: '600' }}>ไม้ที่ถืออยู่ ({lots.length})</div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--muted)', paddingBottom: '4px', borderBottom: '1px solid rgba(255,255,255,0.08)', margin: '6px 0' }} className="pf-mono">
+                                    <span style={{ minWidth: '85px' }}>วันที่ซื้อ</span>
+                                    <span style={{ textAlign: 'center', flex: 1 }}>จำนวน</span>
+                                    <span style={{ textAlign: 'right', flex: 1 }}>ราคา/หน่วย</span>
+                                    <span style={{ textAlign: 'right', minWidth: '70px' }}>กำไร/ขาดทุน</span>
+                                  </div>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                    {lots.map((lot, idx) => (
+                                      <div key={idx} style={{ background: 'var(--surface-alt)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '8px', padding: '6px 8px', fontSize: '11.5px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <span style={{ color: 'var(--gold)', minWidth: '85px' }}>{thaiDateAD(lot?.date)} <span style={{ color: 'var(--muted)', fontSize: '10px' }}>({lot?.days || 0}ว)</span></span>
+                                        <span style={{ textAlign: 'center', flex: 1 }}><b>{fmt(lot?.qty, 2, isCrypto)}</b></span>
+                                        <span style={{ textAlign: 'right', flex: 1 }}><b>{fmt(lot?.price, 2)}</b></span>
+                                        <span className={(lot?.gainPct || 0) >= 0 ? 'pf-chip-pos' : 'pf-chip-neg'} style={{ fontWeight: '600', textAlign: 'right', minWidth: '70px' }}>
+                                          {(lot?.gainPct || 0) >= 0 ? '+' : ''}{fmt(lot?.gainPct, 2)}%
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -2398,7 +2399,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                 })
               )}
             </div>
-          )}    
+          )}   
        
                     {/* ================= 1. หุ้นไทย ================= */}
           {activeTab === 1 && (
