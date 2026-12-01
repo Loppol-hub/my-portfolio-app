@@ -2272,12 +2272,13 @@ const saveHistoryIfNeeded = async (list, rate) => {
                             <button className={graphModeTh === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTh('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                           </div>
                         </div>
-                        <div className="pf-spark">
+                       <div className="pf-spark" style={{ overflowX: 'auto', paddingBottom: '4px' }}>
+                        <div style={{ width: `${Math.max(300, chartDataTh.length * 55)}px`, height: '100%', minHeight: '170px' }}>
                           <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={chartDataTh}>
-                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} />
+                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
                               <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
-                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
+                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า' : 'ต้นทุน']} />
                               <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
                               <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
                             </LineChart>
@@ -2463,13 +2464,14 @@ const saveHistoryIfNeeded = async (list, rate) => {
                             <button className={graphModeUs === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeUs('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                           </div>
                         </div>
-                        <div className="pf-spark">
+                         <div className="pf-spark" style={{ overflowX: 'auto', paddingBottom: '4px' }}>
+                        <div style={{ width: `${Math.max(300, chartDataTh.length * 55)}px`, height: '100%', minHeight: '170px' }}>
                           <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={chartDataUs}>
-                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} />
+                            <LineChart data={chartDataTh}>
+                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
                               <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
-                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
-                              <Line type="monotone" dataKey="gain" stroke="#38bdf8" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
+                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า' : 'ต้นทุน']} />
+                              <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
                               <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
                             </LineChart>
                           </ResponsiveContainer>
@@ -2712,19 +2714,19 @@ const saveHistoryIfNeeded = async (list, rate) => {
                       <button className={graphModeTotal === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTotal('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
                     </div>
                   </div>
-                  <div className="pf-spark">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={chartDataTotal}>
-                        <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalCapital)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
-                        <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'value' ? 'มูลค่าพอร์ต' : 'เงินต้น']} />
-                        <Line type="monotone" dataKey="value" stroke="#fbbf24" strokeWidth={2.5} dot={false} name="value" isAnimationActive={false} />
-                        <Line type="monotone" dataKey="principal" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="principal" isAnimationActive={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
+                   <div className="pf-spark" style={{ overflowX: 'auto', paddingBottom: '4px' }}>
+                        <div style={{ width: `${Math.max(300, chartDataTh.length * 55)}px`, height: '100%', minHeight: '170px' }}>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={chartDataTh}>
+                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
+                              <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า' : 'ต้นทุน']} />
+                              <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
+                              <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
 
               {/* 4. การ์ดมูลค่าพอร์ตลงทุน */}
               <div className="pf-hero" style={{ border: '2px solid rgba(52, 211, 153, 0.3)', background: 'linear-gradient(135deg, #111827 0%, #172a3a 100%)' }}>
@@ -2746,18 +2748,19 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     </div>
                   </div>
                   <div className="pf-spark">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={chartDataGainCard}>
-                        <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(totalInvestedCost + totalGain, totalInvestedCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
-                        <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
-                        <Line type="monotone" dataKey="gain" stroke="#34d399" strokeWidth={2.5} dot={false} name="gain" isAnimationActive={false} />
-                        <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
+                     <div className="pf-spark" style={{ overflowX: 'auto', paddingBottom: '4px' }}>
+                        <div style={{ width: `${Math.max(300, chartDataTh.length * 55)}px`, height: '100%', minHeight: '170px' }}>
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={chartDataTh}>
+                              <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval="preserveStartEnd" />
+                              <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                              <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า' : 'ต้นทุน']} />
+                              <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
+                              <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
 
               {/* 5. การ์ดปันผลรวม */}
               <div className="pf-hero" style={{ border: '2px solid rgba(56, 189, 248, 0.3)', background: 'linear-gradient(135deg, #111827 0%, #0f172a 100%)' }}>
