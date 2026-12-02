@@ -955,7 +955,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
     return step * 4;
   }, [dividendChartData]);
 
-    const chartDataTh = useMemo(() => {
+     const chartDataTh = useMemo(() => {
     const thHoldings = (enriched || []).filter((h) => h && h.type === 'th_stock');
     const thCost = thHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
     const thVal = thHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
@@ -1003,6 +1003,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
     });
   }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched, tradeLogs]);
 
+  const chartDataGainCard = useMemo(() => {
     const currentValForGainChart = totalInvestedCost + totalGain;
     const isYearMode = graphModeGain === 'year';
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
