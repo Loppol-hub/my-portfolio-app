@@ -347,10 +347,12 @@ const getDynamicDomain = (val1, val2) => {
   
   if (maxVal === 0) return [0, 10000];
 
-  // กำหนดขอบล่างและขอบบนให้พอดีกับข้อมูลจริง เผื่อพื้นที่ด้านบนนิดหน่อย (15%)
-  const margin = Math.max(maxVal * 0.15, 2000);
-  const bottom = Math.max(0, Math.floor((minVal - margin) / 1000) * 1000);
-  const top = Math.ceil((maxVal + margin) / 1000) * 1000;
+  // คำนวณช่วงห่างเพื่อบีบสเกลให้อยู่ตรงกลางพอดี ไม่กว้างเกินไป
+  const span = maxVal - minVal;
+  const padding = Math.max(span * 0.8, maxVal * 0.08, 2000);
+  
+  const bottom = Math.max(0, Math.floor((minVal - padding) / 1000) * 1000);
+  const top = Math.ceil((maxVal + padding) / 1000) * 1000;
 
   return [bottom, top];
 };
