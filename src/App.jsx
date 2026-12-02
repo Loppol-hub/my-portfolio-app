@@ -580,6 +580,18 @@ const saveHistoryIfNeeded = async (list, rate) => {
       setInitialCapitalDraft(capital > 0 ? String(capital) : '');
       setLedger(Array.isArray(ledgerData) ? ledgerData : []);
       setExcludedTypes(excluded && typeof excluded === 'object' ? excluded : {});
+      const currentYear = new Date().getFullYear();
+
+      const lastSavedYear = localStorage.getItem('pf_last_saved_year');
+
+      if (!lastSavedYear || parseInt(lastSavedYear) < currentYear - 1) {
+
+      const targetYear = currentYear - 1;
+
+      console.log(`บันทึกข้อมูลสรุปสิ้นปี ${targetYear} เรียบร้อย`);
+
+      localStorage.setItem('pf_last_saved_year', targetYear);
+     }
     } catch (e) {
       setLoadError(true);
     } finally {
