@@ -347,10 +347,11 @@ const getDynamicDomain = (val1, val2) => {
   
   if (maxVal === 0) return [0, 10000];
 
-  // คำนวณช่วงห่างเพื่อบีบสเกลให้อยู่ตรงกลางพอดี ไม่กว้างเกินไป
-  const span = maxVal - minVal;
-  const padding = Math.max(span * 0.8, maxVal * 0.08, 2000);
-  
+  // คำนวณช่วงห่าง (Spread) ให้พอดี ไม่กว้างเกินไป
+  const range = maxVal - minVal;
+  const padding = Math.max(range * 0.5, maxVal * 0.05, 2000);
+
+  // กำหนดขอบล่างและขอบบนให้เกาะกลุ่มกับตัวเลขจริง
   const bottom = Math.max(0, Math.floor((minVal - padding) / 1000) * 1000);
   const top = Math.ceil((maxVal + padding) / 1000) * 1000;
 
@@ -2717,7 +2718,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
 
                 <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--divider)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟมูลค่าสินทรัพย์ / ทุนเริ่มต้น</span>
+                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>มูลค่าสินทรัพย์ / ทุนสะสม</span>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       <button className={graphModeTotal === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTotal('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                       <button className={graphModeTotal === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeTotal('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
@@ -2750,7 +2751,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
 
                 <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--divider)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟกำไร/ขาดทุน เทียบกับต้นทุน</span>
+                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>ผลประกอบการ / ต้นทุน</span>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       <button className={graphModeGain === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeGain('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                       <button className={graphModeGain === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeGain('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
@@ -2778,7 +2779,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '14px 0 8px', paddingTop: '12px', borderTop: '1px solid var(--divider)' }}>
-                  <div className="pf-hero-label" style={{ margin: 0 }}>กราฟปันผลรายปี / เงินที่ลงทุนไป</div>
+                  <div className="pf-hero-label" style={{ margin: 0 }}>ปันผลรายปี / ต้นทุนรายปี</div>
                 </div>
 
                 <div className="pf-spark" style={{ marginTop: '10px', height: '190px' }}>
