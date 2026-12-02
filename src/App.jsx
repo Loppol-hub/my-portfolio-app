@@ -2273,10 +2273,10 @@ const saveHistoryIfNeeded = async (list, rate) => {
                           </div>
                         </div>
                         <div className="pf-spark">
-                          <div style={{ width: '100%', overflowX: 'auto', paddingBottom: '6px' }}>
-                          <div style={{ width: `${Math.max(100, chartDataTh.length * 60)}px`, height: '180px' }}>
+                         <div style={{ width: '100%', overflowX: 'auto', paddingBottom: '6px' }}>
+                          <div style={{ width: '100%', minWidth: `${Math.max(350, chartDataTh.length * 70)}px`, height: '180px' }}>
                             <ResponsiveContainer width="100%" height="100%">
-                              <LineChart data={chartDataTh}>
+                              <LineChart data={chartDataTh} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                                 <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
                                 <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
                                 <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
@@ -2285,9 +2285,9 @@ const saveHistoryIfNeeded = async (list, rate) => {
                               </LineChart>
                             </ResponsiveContainer>
                           </div>
-                        </div>
-                        </div>
+                        </div>                           
                       </div>
+                    </div>
 
                       <div className="pf-type-section-head">
                         <div onClick={() => toggleChartMode(t.key)} className="pf-pie-tap" role="button" tabIndex={0}>
@@ -2461,7 +2461,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     <div className="pf-type-section" key={t.key}>
                       <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--divider)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                          <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟกำไร/ขาดทุน (หุ้นนอก)</span>
+                          <span style={{ fontSize: '12px', color: 'var(--muted)' }}>กราฟกำไร/ขาดทุน</span>
                           <div style={{ display: 'flex', gap: '4px' }}>
                             <button className={graphModeUs === 'all' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeUs('all')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายเดือน</button>
                             <button className={graphModeUs === 'year' ? 'pf-year-pill-active' : 'pf-year-pill'} onClick={() => setGraphModeUs('year')} style={{ padding: '2px 8px', fontSize: '11px' }}>รายปี</button>
