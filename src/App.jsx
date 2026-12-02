@@ -955,7 +955,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
     return step * 4;
   }, [dividendChartData]);
 
-     const chartDataTh = useMemo(() => {
+  const chartDataTh = useMemo(() => {
     const thHoldings = (enriched || []).filter((h) => h && h.type === 'th_stock');
     const thCost = thHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
     const thVal = thHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
@@ -963,21 +963,8 @@ const saveHistoryIfNeeded = async (list, rate) => {
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
     const latestVal = dataSrc[dataSrc.length - 1]?.value || (thVal || 1);
     const ratio = latestVal > 0 ? thVal / latestVal : 1;
-    return dataSrc.map(h => {
-      const cutoff = h.rawDate || h.date;
-      let costAtCutoff = thCost;
-      (tradeLogs || []).forEach(log => {
-        if (!log || !log.date || log.date <= cutoff) return;
-        let t = log.assetType || 'th_stock';
-        if (t === 'th_stock' && log.instrumentType === 'dr') t = 'foreign_stock';
-        if (t !== 'th_stock') return;
-        const c = parseFloat(log.totalCostThb) || 0;
-        if (log.action === 'buy') costAtCutoff -= c;
-        else if (log.action === 'sell') costAtCutoff += c;
-      });
-      return { date: h.date, gain: h.value * ratio, cost: Math.max(0, costAtCutoff) };
-    });
-  }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched, tradeLogs]);
+    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: thCost }));
+  }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched]);
 
   const chartDataUs = useMemo(() => {
     const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
@@ -987,40 +974,8 @@ const saveHistoryIfNeeded = async (list, rate) => {
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
     const latestVal = dataSrc[dataSrc.length - 1]?.value || (usVal || 1);
     const ratio = latestVal > 0 ? usVal / latestVal : 1;
-    return dataSrc.map(h => {
-      const cutoff = h.rawDate || h.date;
-      let costAtCutoff = usCost;
-      (tradeLogs || []).forEach(log => {
-        if (!log || !log.date || log.date <= cutoff) return;
-        let t = log.assetType || 'th_stock';
-        if (t === 'th_stock' && log.instrumentType === 'dr') t = 'foreign_stock';
-        if (t !== 'foreign_stock') return;
-        const c = parseFloat(log.totalCostThb) || 0;
-        if (log.action === 'buy') costAtCutoff -= c;
-        else if (log.action === 'sell') costAtCutoff += c;
-      });
-      return { date: h.date, gain: h.value * ratio, cost: Math.max(0, costAtCutoff) };
-    });
-  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched, tradeLogs]);
-
-  const chartDataGainCard = useMemo(() => {
-    const currentValForGainChart = totalInvestedCost + totalGain;
-    const isYearMode = graphModeGain === 'year';
-    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    const latestVal = dataSrc[dataSrc.length - 1]?.value || currentValForGainChart;
-    const ratio = latestVal > 0 ? currentValForGainChart / latestVal : 1;
-    return dataSrc.map(h => {
-      const cutoff = h.rawDate || h.date;
-      let costAtCutoff = totalInvestedCost;
-      (tradeLogs || []).forEach(log => {
-        if (!log || !log.date || log.date <= cutoff) return;
-        const c = parseFloat(log.totalCostThb) || 0;
-        if (log.action === 'buy') costAtCutoff -= c;
-        else if (log.action === 'sell') costAtCutoff += c;
-      });
-      return { date: h.date, gain: h.value * ratio, cost: Math.max(0, costAtCutoff) };
-    });
-  }, [historyMonthly, historyYearlyIndependent, totalInvestedCost, totalGain, graphModeGain, tradeLogs]);
+    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: usCost }));
+  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
 
   const openAdd = () => { 
     setForm({ 
