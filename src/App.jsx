@@ -860,39 +860,66 @@ const saveHistoryIfNeeded = async (list, rate) => {
     return dates.length ? dates[dates.length - 1] : null;
   }, [holdings]);
 
-  const historyMonthly = useMemo(() => {
-  const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
-  
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const currentYm = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-  const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-  
-  // กรองเอาข้อมูลเดือนปัจจุบันออกชั่วคราว เพื่อนำค่าปัจจุบันแบบเรียลไทม์มาแสดงเป็นจุดล่าสุดแทน
-  const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
-  const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-12);
-
-  if (slice72.length === 0) {
-    return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue }];
-  }
-
-  return slice72.map((h) => {
-    const [yyyy, mm] = (h.date || '').split('-');
-    const mName = months[parseInt(mm, 10) - 1] || '';
-    const yShort = (yyyy || '').slice(-2);
-    const labelStr = `${mName}${yShort}`;
+    const historyMonthly = useMemo(() => {
+    const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const currentYm = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     
-    // ถ้าเป็นเดือนปัจจุบัน ให้ใช้ค่าเรียลไทม์ (displayTotalValue) ทันที
-    const isCurrentMonth = `${yyyy}-${mm}` === currentYm;
-    const val = isCurrentMonth ? displayTotalValue : h.value;
+    const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
+    const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-12);
 
-    return {
-      rawDate: h.date,
-      date: labelStr,
-      value: val
-    };
-  });
-}, [history, displayTotalValue]);
+    if (slice72.length === 0) {
+      return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue, principal: totalCapital, cost: totalInvestedCost }];
+    }
+
+    return slice72.map((item) => {
+      const isoDate = item.date || '';
+      const [yyyy, mm] = isoDate.split('-');
+      const mName = months[parseInt(mm, 10) - 1] || '';
+      const yShort = (yyyy || '').slice(-2);
+      const labelStr = `${mName}${yShort}`;
+      const isCurrentMonth = `${yyyy}-${mm}` === currentYm;
+      
+      // ถ้าเป็นเดือนปัจจุบัน ให้ใช้ยอดปัจจุบันจริง ๆ ทันที (ไม่ล็อก)
+      if (isCurrentMonth) {
+        return {
+          rawDate: isoDate,
+          date: labelStr,
+          value: displayTotalValue,
+          principal: totalCapital,
+          cost: totalInvestedCost
+        };
+      }
+
+      // ถ้าเป็นเดือนในอดีต ค่อยคำนวณย้อนหลังตาม cutoff สิ้นเดือนนั้นๆ
+      const cutoff = isoDate;
+
+      let capSum = initialCapital;
+      (ledger || []).forEach(e => {
+        if (!e || !e.date || e.date > cutoff) return;
+        if (e.type === 'capital_add') capSum += parseFloat(e.amount) || 0;
+        if (e.type === 'capital_reduce') capSum -= parseFloat(e.amount) || 0;
+      });
+
+      let costSum = 0;
+      (tradeLogs || []).forEach(log => {
+        if (!log || !log.date || log.date > cutoff) return;
+        const c = parseFloat(log.totalCostThb) || 0;
+        if (log.action === 'buy') costSum += c;
+        else if (log.action === 'sell') costSum -= c;
+      });
+
+      return {
+        rawDate: isoDate,
+        date: labelStr,
+        value: item.value,
+        principal: capSum,
+        cost: Math.max(0, costSum)
+      };
+    });
+  }, [history, displayTotalValue, initialCapital, totalCapital, totalInvestedCost, ledger, tradeLogs]);
 
   const historyYearlyIndependent = useMemo(() => {
     const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || '').slice(-10));
