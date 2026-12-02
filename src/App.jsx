@@ -860,63 +860,47 @@ const saveHistoryIfNeeded = async (list, rate) => {
     return dates.length ? dates[dates.length - 1] : null;
   }, [holdings]);
 
-     const historyMonthly = useMemo(() => {
-    const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const currentYm = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const historyMonthly = useMemo(() => {
+  const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
+  
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const currentYm = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  
+  // กรองเอาข้อมูลเดือนปัจจุบันออกชั่วคราว เพื่อนำค่าปัจจุบันแบบเรียลไทม์มาแสดงเป็นจุดล่าสุดแทน
+  const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
+  const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-12);
+
+  if (slice72.length === 0) {
+    return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue }];
+  }
+
+  return slice72.map((h) => {
+    const [yyyy, mm] = (h.date || '').split('-');
+    const mName = months[parseInt(mm, 10) - 1] || '';
+    const yShort = (yyyy || '').slice(-2);
+    const labelStr = `${mName}${yShort}`;
     
-    const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
-    const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-12);
+    // ถ้าเป็นเดือนปัจจุบัน ให้ใช้ค่าเรียลไทม์ (displayTotalValue) ทันที
+    const isCurrentMonth = `${yyyy}-${mm}` === currentYm;
+    const val = isCurrentMonth ? displayTotalValue : h.value;
 
-    if (slice72.length === 0) {
-      return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue, principal: totalCapital, cost: totalInvestedCost }];
-    }
-
-    return slice72.map((h) => {
-      const [yyyy, mm] = (h.date || '').split('-');
-      const mName = months[parseInt(mm, 10) - 1] || '';
-      const yShort = (yyyy || '').slice(-2);
-      const labelStr = `${mName}${yShort}`;
-      const isCurrentMonth = `${yyyy}-${mm}` === currentYm;
-      const val = isCurrentMonth ? displayTotalValue : h.value;
-      const cutoff = h.rawDate || h.date;
-
-      // เริ่มจากทุนปัจจุบัน แล้วหักลบทุนที่เพิ่ม/ลดในอนาคตออก
-      let capSum = totalCapital;
-      (ledger || []).forEach(e => {
-        if (!e || !e.date || e.date <= cutoff) return;
-        if (e.type === 'capital_add') capSum -= parseFloat(e.amount) || 0;
-        if (e.type === 'capital_reduce') capSum += parseFloat(e.amount) || 0;
-      });
-
-      // เริ่มจากต้นทุนปัจจุบัน แล้วหักลบการซื้อขายในอนาคตออก
-      let costSum = totalInvestedCost;
-      (tradeLogs || []).forEach(log => {
-        if (!log || !log.date || log.date <= cutoff) return;
-        const c = parseFloat(log.totalCostThb) || 0;
-        if (log.action === 'buy') costSum -= c;
-        else if (log.action === 'sell') costSum += c;
-      });
-
-      return {
-        rawDate: h.date,
-        date: labelStr,
-        value: val,
-        principal: capSum,
-        cost: Math.max(0, costSum)
-      };
-    });
-  }, [history, displayTotalValue, totalCapital, ledger, tradeLogs, totalInvestedCost]);
+    return {
+      rawDate: h.date,
+      date: labelStr,
+      value: val
+    };
+  });
+}, [history, displayTotalValue]);
 
   const historyYearlyIndependent = useMemo(() => {
-    const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || '')).slice(-10);
+    const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || '').slice(-10));
     if (valid.length === 0) {
       const currentYr = String(new Date().getFullYear());
       return [{ date: currentYr, value: displayTotalValue }];
     }
-    return valid.map(h => ({
+    return valid.slice(-10).map(h => ({
       date: (h.date || '').slice(0, 4),
       value: h.value
     }));
@@ -925,7 +909,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
   const chartDataTotal = useMemo(() => {
     const isYearMode = graphModeTotal === 'year';
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    return dataSrc.map(h => ({ date: h.date, value: h.value, principal: h.principal !== undefined ? h.principal : totalCapital }));
+    return dataSrc.map(h => ({ date: h.date, value: h.value, principal: totalCapital }));
   }, [historyMonthly, historyYearlyIndependent, graphModeTotal, totalCapital]);
 
   const chartDataGainCard = useMemo(() => {
@@ -934,7 +918,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
     const latestVal = dataSrc[dataSrc.length - 1]?.value || currentValForGainChart;
     const ratio = latestVal > 0 ? currentValForGainChart / latestVal : 1;
-    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: h.cost !== undefined ? h.cost : totalInvestedCost }));
+    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: totalInvestedCost }));
   }, [historyMonthly, historyYearlyIndependent, totalInvestedCost, totalGain, graphModeGain]);
 
   const dividendYears = useMemo(() => {
@@ -973,51 +957,25 @@ const saveHistoryIfNeeded = async (list, rate) => {
 
   const chartDataTh = useMemo(() => {
     const thHoldings = (enriched || []).filter((h) => h && h.type === 'th_stock');
-    const thCostCurrent = thHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
+    const thCost = thHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
     const thVal = thHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
     const isYearMode = graphModeTh === 'year';
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
     const latestVal = dataSrc[dataSrc.length - 1]?.value || (thVal || 1);
     const ratio = latestVal > 0 ? thVal / latestVal : 1;
-    return dataSrc.map(h => {
-      const cutoff = h.rawDate || h.date;
-      let thCostSum = thCostCurrent;
-      (tradeLogs || []).forEach(log => {
-        if (!log || !log.date || log.date <= cutoff) return;
-        let t = log.assetType || 'th_stock';
-        if (t === 'th_stock' && log.instrumentType === 'dr') t = 'foreign_stock';
-        if (t !== 'th_stock') return;
-        const c = parseFloat(log.totalCostThb) || 0;
-        if (log.action === 'buy') thCostSum -= c;
-        else if (log.action === 'sell') thCostSum += c;
-      });
-      return { date: h.date, gain: h.value * ratio, cost: Math.max(0, thCostSum) };
-    });
-  }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched, tradeLogs]);
+    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: thCost }));
+  }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched]);
 
   const chartDataUs = useMemo(() => {
     const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
-    const usCostCurrent = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
+    const usCost = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
     const usVal = usHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
     const isYearMode = graphModeUs === 'year';
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
     const latestVal = dataSrc[dataSrc.length - 1]?.value || (usVal || 1);
     const ratio = latestVal > 0 ? usVal / latestVal : 1;
-    return dataSrc.map(h => {
-      const cutoff = h.rawDate || h.date;
-      let usCostSum = usCostCurrent;
-      (tradeLogs || []).forEach(log => {
-        if (!log || !log.date || log.date <= cutoff) return;
-        let t = log.assetType || 'th_stock';
-        if (t === 'th_stock' && log.instrumentType === 'dr') t = 'foreign_stock';
-        if (t !== 'foreign_stock') return;
-        const c = parseFloat(log.totalCostThb) || 0;
-        if (log.action === 'buy') usCostSum -= c;
-        else if (log.action === 'sell') usCostSum += c;
-      });
-      return { date: h.date, gain: h.value * ratio, cost: Math.max(0, usCostSum) };
-    });
-  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched, tradeLogs]);
+    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: usCost }));
+  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
 
   const openAdd = () => { 
     setForm({ 
