@@ -338,12 +338,21 @@ const INSTRUMENT_TYPES = [
 ];
 const INSTRUMENT_RANK = { stock: 0, dr: 1, etf: 2 };
 
-const getDynamicDomain = (currentVal, baseVal) => {
-  const refVal = parseFloat(currentVal) || parseFloat(baseVal) || 100000;
-  const margin = Math.max(refVal * 0.25, 5000);
-  const min = Math.max(0, refVal - margin);
-  const max = refVal + margin;
-  return [Math.floor(min / 5000) * 5000, Math.ceil(max / 5000) * 5000];
+const getDynamicDomain = (val1, val2) => {
+  const v1 = parseFloat(val1) || 0;
+  const v2 = parseFloat(val2) || 0;
+  
+  const minVal = Math.min(v1, v2);
+  const maxVal = Math.max(v1, v2);
+  
+  if (maxVal === 0) return [0, 10000];
+
+  // กำหนดขอบล่างและขอบบนให้พอดีกับข้อมูลจริง เผื่อพื้นที่ด้านบนนิดหน่อย (15%)
+  const margin = Math.max(maxVal * 0.15, 2000);
+  const bottom = Math.max(0, Math.floor((minVal - margin) / 1000) * 1000);
+  const top = Math.ceil((maxVal + margin) / 1000) * 1000;
+
+  return [bottom, top];
 };
 
 const APP_START_DATE = '2026-11-30';
