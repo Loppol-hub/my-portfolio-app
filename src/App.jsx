@@ -2287,7 +2287,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={chartDataTh} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                             <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                            <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                            <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
                             <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
                             <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
                             <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
@@ -2478,7 +2478,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                           <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={chartDataUs} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                               <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                              <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                              <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
                               <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
                               <Line type="monotone" dataKey="gain" stroke="#38bdf8" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
                               <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
@@ -2727,7 +2727,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartDataTotal} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalInvestedCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'value' ? 'มูลค่าพอร์ต' : 'เงินต้น']} />
                         <Line type="monotone" dataKey="value" stroke="var(--gold)" strokeWidth={2} dot={false} name="value" isAnimationActive={false} />
                         <Line type="monotone" dataKey="principal" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="principal" isAnimationActive={false} />
@@ -2760,7 +2760,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartDataGainCard} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalInvestedCost)} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่ารวม' : 'ต้นทุน']} />
                         <Line type="monotone" dataKey="gain" stroke="#10b981" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
                         <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
@@ -2785,7 +2785,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={dividendChartData} barSize={18} barGap={4} margin={{ top: 18, right: 4, left: 0, bottom: 0 }}>
                       <XAxis dataKey="year" stroke="#94a3b8" fontSize={10} />
-                      <YAxis stroke="#94a3b8" fontSize={10} domain={[0, dividendMaxVal]} ticks={[0, dividendMaxVal * 0.25, dividendMaxVal * 0.5, dividendMaxVal * 0.75, dividendMaxVal]} tickFormatter={(val) => `฿${fmt(val, 2)}`} />
+                      <YAxis stroke="#94a3b8" fontSize={10} domain={[0, dividendMaxVal]} ticks={[0, dividendMaxVal * 0.25, dividendMaxVal * 0.5, dividendMaxVal * 0.75, dividendMaxVal]} tickFormatter={(val) => fmt(val, 2)} />
                       <Tooltip cursor={{ fill: 'rgba(56,189,248,0.06)' }} contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name, item) => {
                         const label = name === 'dividend' ? 'เงินปันผลรับ' : 'เงินที่ลงทุนไป';
                         const extra = name === 'dividend' && item?.payload?.yieldPct > 0 ? ` (${fmt(item.payload.yieldPct, 2)}%)` : '';
