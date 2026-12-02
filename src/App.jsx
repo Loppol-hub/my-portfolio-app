@@ -1003,7 +1003,6 @@ const saveHistoryIfNeeded = async (list, rate) => {
     });
   }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched, tradeLogs]);
 
-  const chartDataGainCard = useMemo(() => {
     const currentValForGainChart = totalInvestedCost + totalGain;
     const isYearMode = graphModeGain === 'year';
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
