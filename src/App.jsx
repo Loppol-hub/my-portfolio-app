@@ -407,7 +407,7 @@ const getDynamicDomain = (val1, val2) => {
   return [bottom, top];
 };
 
-const APP_START_DATE = '2026-11-30';
+const APP_START_DATE = '2026-12-31';
 // สลอตของเดือนปัจจุบัน = วันสิ้นเดือน และเขียนทับทุกครั้งที่อัปเดตราคา
 // พอข้ามเดือน สลอตเดือนเก่าจะไม่ถูกแตะอีก กลายเป็นค่าล็อกโดยอัตโนมัติ
 const getCurrentSlotDate = (now = new Date()) => {
