@@ -2423,7 +2423,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
             </div>
           )}
 
-          {/* ================= 2. หุ้นนอก & DR & ETF ================= */}
+         {/* ================= 2. หุ้นนอก & DR & ETF ================= */}
           {activeTab === 2 && (
             <div>
               <div style={{ fontFamily: 'Fraunces, serif', fontWeight: 600, fontSize: '15.5px', color: 'var(--text)', margin: '0 0 14px 2px', display: 'flex', alignItems: 'center', gap: '7px' }}>
@@ -2477,6 +2477,16 @@ const saveHistoryIfNeeded = async (list, rate) => {
 
                   const sortLabels = ['เรียง: สัดส่วน', 'เรียง: % กำไร', 'เรียง: ตัวอักษร'];
 
+                  const isYearModeUs = graphModeUs === 'year';
+                  const dataSrcUs = isYearModeUs ? historyYearlyIndependent : historyMonthly;
+                  const latestValUs = dataSrcUs[dataSrcUs.length - 1]?.value || (t.value || 1);
+                  const ratioUs = latestValUs > 0 ? t.value / latestValUs : 1;
+                  const localChartDataUs = dataSrcUs.map(h => ({
+                    date: h.date,
+                    gain: h.value * ratioUs,
+                    cost: typeCost > 0 && t.value > 0 ? typeCost * ((h.value * ratioUs) / t.value) : typeCost
+                  }));
+
                   return (
                     <div className="pf-type-section" key={t.key}>
                       <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--divider)' }}>
@@ -2489,7 +2499,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                         </div>
                         <div className="pf-spark" style={{ width: '100%', height: '180px' }}>
                           <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={chartDataUs} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                            <LineChart data={localChartDataUs} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                               <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
                               <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
                               <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
