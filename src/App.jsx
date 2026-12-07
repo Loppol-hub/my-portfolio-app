@@ -562,10 +562,6 @@ const saveHistoryIfNeeded = async (list, rate) => {
     try { await window.storage.set('cash-ledger', JSON.stringify(arr), false); } catch (e) { /* ignore */ }
   };
 
-  const getEffectiveRate = (type, rate) => {
-    return parseFloat(rate) || 36.5;
-  };
-
     const enriched = useMemo(() => {
     const safeHoldings = Array.isArray(holdings) ? holdings : [];
     return safeHoldings.map((h) => {
@@ -3621,4 +3617,4 @@ const historyYearlyIndependent = useMemo(() => {
       <MoonAssistantChat />
     </div>
   );
-}
+
