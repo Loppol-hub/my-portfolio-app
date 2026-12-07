@@ -289,15 +289,6 @@ export default function MoonAssistantChat() {
     return updatedWatchlist;
   };
 
-  // โหลดข้อมูลเมื่อเปิดหน้าต่างแอป
-  useEffect(() => {
-    loadHoldingsAsync();
-    const savedWatchlist = localStorage.getItem('moon_watchlist');
-    if (savedWatchlist) {
-      setWatchlist(JSON.parse(savedWatchlist));
-    }
-  }, [isOpen]);
-
   const loadHoldingsAsync = async () => {
     const holdings = await loadPortfolioHoldings();
     const currentWL = JSON.parse(localStorage.getItem('moon_watchlist') || '[]');
@@ -306,17 +297,30 @@ export default function MoonAssistantChat() {
     }
   };
 
-  // ตรวจสอบราคาอัตโนมัติทุก 10 วินาที
+  // ตรวจสอบราคาอัตโนมัติทันทีที่คอมโพเนนต์โหลด และเช็คซ้ำทุกๆ 10 วินาที 
   useEffect(() => {
+    loadHoldingsAsync();
+    const savedWatchlist = localStorage.getItem('moon_watchlist');
+    if (savedWatchlist) {
+      setWatchlist(JSON.parse(savedWatchlist));
+    }
+
     const interval = setInterval(async () => {
       const holdings = await loadPortfolioHoldings();
       const currentWL = JSON.parse(localStorage.getItem('moon_watchlist') || '[]');
       if (currentWL.length > 0 && holdings.length > 0) {
         checkWatchlistAlerts(holdings, currentWL);
       }
-    }, 10000);
+    }, 10000); // 
+
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadHoldingsAsync();
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     let startX = 0;
@@ -443,7 +447,7 @@ export default function MoonAssistantChat() {
           userMessage: customText || inputMessage,
           customPrompt,
           fileContent,
-          messages, // <--- แนบประวัติการสนทนาส่งไปให้ Backend จดจำความต่อเนื่อง
+          messages, // ประวัติการสนทนาต่อเนื่อง
           ...extraParams
         }),
       });
