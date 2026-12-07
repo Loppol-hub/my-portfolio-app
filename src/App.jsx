@@ -74,14 +74,14 @@ const sanitizeAndPruneHistory = (histList) => {
   const map = {};
   histList.forEach(item => {
     if (item && item.date && typeof item.value === 'number') {
-      map[item.date] = { value: item.value, cost: item.cost || 0 };
+      map[item.date] = item.value;
     }
   });
   return Object.keys(map)
     .sort()
     .filter(date => date >= '2026-11-30')
     .slice(-12)
-    .map(date => ({ date, value: map[date].value, cost: map[date].cost }));
+    .map(date => ({ date, value: map[date] }));
 };
 
 const sanitizeAndPruneYearlyHistory = (histList) => {
@@ -90,13 +90,13 @@ const sanitizeAndPruneYearlyHistory = (histList) => {
   histList.forEach(item => {
     if (item && item.date && typeof item.value === 'number') {
       const yr = String(item.date).slice(0, 4);
-      map[yr] = { value: item.value, cost: item.cost || 0 };
+      map[yr] = item.value;
     }
   });
   return Object.keys(map)
     .sort()
     .slice(-10)
-    .map(date => ({ date, value: map[date].value, cost: map[date].cost }));
+    .map(date => ({ date, value: map[date] }));
 };
 
 const getBiMonthlySlotDate = () => {
@@ -485,19 +485,19 @@ export default function PortfolioApp() {
   };
 const saveHistoryIfNeeded = async (list, rate) => {
   const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
-  const invested = (list || []).filter(h => h && h.type !== 'cash').reduce((s, h) => s + calcAssetMarketValue(h, rate), 0);
-  const cost = (list || []).filter(h => h && h.type !== 'cash').reduce((s, h) => s + calcAssetCostValue(h, rate), 0);
+  const invested = (list || []).reduce((s, h) => s + calcAssetMarketValue(h, rate), 0);
+  const cost = (list || []).reduce((s, h) => s + calcAssetCostValue(h, rate), 0);
   const totalAssetVal = invested + (tc - cost + ca);
 
   const slot = getCurrentSlotDate();
   const hist = historyRef.current || [];
   if (slot && !hist.some((p) => p && p.date === slot)) {
-    await saveHistory([...hist, { date: slot, value: totalAssetVal, cost: cost }]);
+    await saveHistory([...hist, { date: slot, value: totalAssetVal }]);
   }
   const ySlot = getYearEndSlotDate();
   if (ySlot) {
     const yh = (yearlyHistoryRef.current || []).filter((p) => p && p.date !== ySlot);
-    await saveYearlyHistory([...yh, { date: ySlot, value: totalAssetVal, cost: cost }]);
+    await saveYearlyHistory([...yh, { date: ySlot, value: totalAssetVal }]);
   }
 };
   const [ledgerSearchQuery, setLedgerSearchQuery] = useState('');
@@ -990,17 +990,17 @@ const saveHistoryIfNeeded = async (list, rate) => {
     return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: thCost }));
   }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched]);
 
- const chartDataUs = useMemo(() => {
-  const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
-  const usCost = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
-  const isYearMode = graphModeUs === 'year';
-  const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-  return dataSrc.map(h => ({
-    date: h.date,
-    gain: h.value,
-    cost: h.cost !== undefined ? h.cost : usCost
-  }));
-}, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
+  const chartDataUs = useMemo(() => {
+    const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
+    const usCost = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
+    const usVal = usHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
+    const isYearMode = graphModeUs === 'year';
+    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
+    const latestVal = dataSrc[dataSrc.length - 1]?.value || (usVal || 1);
+    const ratio = latestVal > 0 ? usVal / latestVal : 1;
+    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: usCost }));
+  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
+
   const openAdd = () => { 
     setForm({ 
       ...emptyForm, 
@@ -2423,7 +2423,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
             </div>
           )}
 
-         {/* ================= 2. หุ้นนอก & DR & ETF ================= */}
+          {/* ================= 2. หุ้นนอก & DR & ETF ================= */}
           {activeTab === 2 && (
             <div>
               <div style={{ fontFamily: 'Fraunces, serif', fontWeight: 600, fontSize: '15.5px', color: 'var(--text)', margin: '0 0 14px 2px', display: 'flex', alignItems: 'center', gap: '7px' }}>
@@ -2477,16 +2477,6 @@ const saveHistoryIfNeeded = async (list, rate) => {
 
                   const sortLabels = ['เรียง: สัดส่วน', 'เรียง: % กำไร', 'เรียง: ตัวอักษร'];
 
-                  const isYearModeUs = graphModeUs === 'year';
-                  const dataSrcUs = isYearModeUs ? historyYearlyIndependent : historyMonthly;
-                  const latestValUs = dataSrcUs[dataSrcUs.length - 1]?.value || (t.value || 1);
-                  const ratioUs = latestValUs > 0 ? t.value / latestValUs : 1;
-                  const localChartDataUs = dataSrcUs.map(h => ({
-                    date: h.date,
-                    gain: h.value * ratioUs,
-                    cost: typeCost > 0 && t.value > 0 ? typeCost * ((h.value * ratioUs) / t.value) : typeCost
-                  }));
-
                   return (
                     <div className="pf-type-section" key={t.key}>
                       <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--divider)' }}>
@@ -2499,7 +2489,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                         </div>
                         <div className="pf-spark" style={{ width: '100%', height: '180px' }}>
                           <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={localChartDataUs} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                            <LineChart data={chartDataUs} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                               <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
                               <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
                               <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
