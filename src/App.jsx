@@ -968,19 +968,22 @@ const historyYearlyIndependent = useMemo(() => {
 }, [yearlyHistory, holdings, fxRate, totalCapital, cashAdjTotal]);
   
    const chartDataTotal = useMemo(() => {
-    const isYearMode = graphModeTotal === 'year';
-    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    return dataSrc.map(h => ({ date: h.date, value: h.value, principal: totalCapital }));
-  }, [historyMonthly, historyYearlyIndependent, graphModeTotal, totalCapital]);
+  const src = graphModeTotal === 'year' ? historyYearlyIndependent : historyMonthly;
+  return src.map((h) => ({
+    date: h.date,
+    value: h.value,
+    principal: typeof h.capital === 'number' ? h.capital : capitalAtDate(h.rawDate, initialCapital, ledger),
+  }));
+}, [historyMonthly, historyYearlyIndependent, graphModeTotal, initialCapital, ledger]);
 
-  const chartDataGainCard = useMemo(() => {
-    const currentValForGainChart = totalInvestedCost + totalGain;
-    const isYearMode = graphModeGain === 'year';
-    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    const latestVal = dataSrc[dataSrc.length - 1]?.value || currentValForGainChart;
-    const ratio = latestVal > 0 ? currentValForGainChart / latestVal : 1;
-    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: totalInvestedCost }));
-  }, [historyMonthly, historyYearlyIndependent, totalInvestedCost, totalGain, graphModeGain]);
+   const chartDataGainCard = useMemo(() => {
+  const src = graphModeGain === 'year' ? historyYearlyIndependent : historyMonthly;
+  return src.map((h) => ({
+    date: h.date,
+    gain: typeof h.investedValue === 'number' ? h.investedValue : null,
+    cost: typeof h.investedCost === 'number' ? h.investedCost : costAtDate(h.rawDate, tradeLogs),
+  }));
+}, [historyMonthly, historyYearlyIndependent, graphModeGain, tradeLogs]);
 
   const dividendYears = useMemo(() => {
     const y = new Date().getFullYear();
@@ -1017,26 +1020,22 @@ const historyYearlyIndependent = useMemo(() => {
   }, [dividendChartData]);
 
   const chartDataTh = useMemo(() => {
-    const thHoldings = (enriched || []).filter((h) => h && h.type === 'th_stock');
-    const thCost = thHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
-    const thVal = thHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
-    const isYearMode = graphModeTh === 'year';
-    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    const latestVal = dataSrc[dataSrc.length - 1]?.value || (thVal || 1);
-    const ratio = latestVal > 0 ? thVal / latestVal : 1;
-    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: thCost }));
-  }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched]);
+  const src = graphModeTh === 'year' ? historyYearlyIndependent : historyMonthly;
+  return src.map((h) => ({
+    date: h.date,
+    gain: typeof h.thValue === 'number' ? h.thValue : null,
+    cost: typeof h.thCost === 'number' ? h.thCost : costAtDate(h.rawDate, tradeLogs, isThLog),
+  }));
+}, [historyMonthly, historyYearlyIndependent, graphModeTh, tradeLogs]);
 
-  const chartDataUs = useMemo(() => {
-    const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
-    const usCost = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
-    const usVal = usHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
-    const isYearMode = graphModeUs === 'year';
-    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    const latestVal = dataSrc[dataSrc.length - 1]?.value || (usVal || 1);
-    const ratio = latestVal > 0 ? usVal / latestVal : 1;
-    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: usCost }));
-  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
+    const chartDataUs = useMemo(() => {
+  const src = graphModeUs === 'year' ? historyYearlyIndependent : historyMonthly;
+  return src.map((h) => ({
+    date: h.date,
+    gain: typeof h.usValue === 'number' ? h.usValue : null,
+    cost: typeof h.usCost === 'number' ? h.usCost : costAtDate(h.rawDate, tradeLogs, isUsLog),
+  }));
+}, [historyMonthly, historyYearlyIndependent, graphModeUs, tradeLogs]);
 
   const openAdd = () => { 
     setForm({ 
