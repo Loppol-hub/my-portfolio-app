@@ -918,17 +918,18 @@ const saveHistoryIfNeeded = async (list, rate) => {
   });
 }, [history, displayTotalValue]);
 
-  const historyYearlyIndependent = useMemo(() => {
-    const valid = (yearlyHistory || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || '').slice(-10));
-    if (valid.length === 0) {
-      const currentYr = String(new Date().getFullYear());
-      return [{ date: currentYr, value: displayTotalValue }];
-    }
-    return valid.slice(-10).map(h => ({
-      date: (h.date || '').slice(0, 4),
-      value: h.value
-    }));
-  }, [yearlyHistory, displayTotalValue]);
+ const historyYearlyIndependent = useMemo(() => {
+  const currentYr = String(new Date().getFullYear());
+  const past = (yearlyHistory || [])
+    .filter((h) => h && String(h.date).slice(0, 4) >= APP_START_DATE.slice(0, 4))
+    .filter((h) => String(h.date).slice(0, 4) !== currentYr)   // ปีนี้ใช้ค่าสดแทน
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+  const live = { date: currentYr, value: displayTotalValue };
+  return [...past, live]
+    .slice(-10)
+    .map((h) => ({ ...h, date: String(h.date).slice(0, 4), rawDate: `${String(h.date).slice(0, 4)}-12-31` }));
+}, [yearlyHistory, displayTotalValue]);
 
   const chartDataTotal = useMemo(() => {
     const isYearMode = graphModeTotal === 'year';
