@@ -28,6 +28,57 @@ const calcAssetCostValue = (h, fxRateVal) => {
   }
   return qty * avg * fixedRate;
 };
+// ---------- ประวัติพอร์ต: สร้างจุดที่เก็บค่าครบ ----------
+const isThHolding = (h) => h.type === 'th_stock' && h.instrumentType !== 'dr';
+const isUsHolding = (h) => h.type === 'foreign_stock' || (h.type === 'th_stock' && h.instrumentType === 'dr');
+
+const buildHistoryPoint = (date, list, rate, tc, ca) => {
+  const inv = (list || []).filter((h) => h && h.type !== 'cash');
+  const sum = (arr, fn) => arr.reduce((s, h) => s + fn(h, rate), 0);
+  const investedValue = sum(inv, calcAssetMarketValue);
+  const investedCost = sum(inv, calcAssetCostValue);
+  return {
+    date,
+    value: investedValue + (tc - investedCost + ca),   // มูลค่าสินทรัพย์รวม (รวมเงินสด)
+    capital: tc,                                        // เงินต้น ณ ตอนนั้น
+    investedValue,
+    investedCost,
+    thValue: sum(inv.filter(isThHolding), calcAssetMarketValue),
+    thCost: sum(inv.filter(isThHolding), calcAssetCostValue),
+    usValue: sum(inv.filter(isUsHolding), calcAssetMarketValue),
+    usCost: sum(inv.filter(isUsHolding), calcAssetCostValue),
+  };
+};
+
+// ---------- ตัวสำรองสำหรับจุดเก่าที่ยังไม่มีฟิลด์ (คำนวณย้อนหลังจากวันที่ในรายการ) ----------
+const capitalAtDate = (date, initialCapital, ledger) => {
+  let c = Number(initialCapital) || 0;
+  (ledger || []).forEach((e) => {
+    if (!e || !e.date || String(e.date) > date) return;
+    const amt = parseFloat(e.amount) || 0;
+    if (e.type === 'capital_add') c += amt;
+    else if (e.type === 'capital_reduce') c -= amt;
+  });
+  return c;
+};
+
+const logCostThb = (l) => {
+  if (l.totalCostThb != null && !isNaN(Number(l.totalCostThb))) return Number(l.totalCostThb);
+  const isUsd = l.currency === 'USD' && l.assetType !== 'th_stock' && l.instrumentType !== 'dr';
+  return (parseFloat(l.quantity) || 0) * (parseFloat(l.price) || 0) * (isUsd ? (parseFloat(l.tradeFx) || 36.5) : 1);
+};
+
+const costAtDate = (date, tradeLogs, filterFn = () => true) => {
+  let c = 0;
+  (tradeLogs || []).forEach((l) => {
+    if (!l || !l.date || String(l.date) > date || !filterFn(l)) return;
+    if (l.action === 'buy') c += logCostThb(l);
+    else if (l.action === 'sell') c -= logCostThb(l);
+  });
+  return c;
+};
+const isThLog = (l) => l.assetType === 'th_stock' && l.instrumentType !== 'dr';
+const isUsLog = (l) => l.assetType === 'foreign_stock' || (l.assetType === 'th_stock' && l.instrumentType === 'dr');
 const ASSET_TYPES = [
   { key: 'th_stock', label: 'หุ้นไทย', color: '#C7A344', market: 'th', defaultCurrency: 'THB' },
   { key: 'foreign_stock', label: 'หุ้นนอก', color: '#38bdf8', market: 'us', defaultCurrency: 'USD' },
@@ -72,31 +123,29 @@ const getSellPnlNetThb = (log, fxRateVal) => {
 const sanitizeAndPruneHistory = (histList) => {
   if (!Array.isArray(histList)) return [];
   const map = {};
-  histList.forEach(item => {
-    if (item && item.date && typeof item.value === 'number') {
-      map[item.date] = item.value;
-    }
+  histList.forEach((item) => {
+    if (item && item.date && Number.isFinite(item.value)) map[item.date] = item; // เก็บทุกฟิลด์
   });
   return Object.keys(map)
     .sort()
-    .filter(date => date >= '2026-11-30')
+    .filter((date) => date >= APP_START_DATE)
     .slice(-12)
-    .map(date => ({ date, value: map[date] }));
+    .map((date) => ({ ...map[date], date }));
 };
 
 const sanitizeAndPruneYearlyHistory = (histList) => {
   if (!Array.isArray(histList)) return [];
   const map = {};
-  histList.forEach(item => {
-    if (item && item.date && typeof item.value === 'number') {
+  histList.forEach((item) => {
+    if (item && item.date && Number.isFinite(item.value)) {
       const yr = String(item.date).slice(0, 4);
-      map[yr] = item.value;
+      map[yr] = { ...item, date: yr };
     }
   });
   return Object.keys(map)
     .sort()
     .slice(-10)
-    .map(date => ({ date, value: map[date] }));
+    .map((yr) => map[yr]);
 };
 
 const getBiMonthlySlotDate = () => {
@@ -359,17 +408,13 @@ const getDynamicDomain = (val1, val2) => {
 };
 
 const APP_START_DATE = '2026-11-30';
+// สลอตของเดือนปัจจุบัน = วันสิ้นเดือน และเขียนทับทุกครั้งที่อัปเดตราคา
+// พอข้ามเดือน สลอตเดือนเก่าจะไม่ถูกแตะอีก กลายเป็นค่าล็อกโดยอัตโนมัติ
 const getCurrentSlotDate = (now = new Date()) => {
   const pad = (n) => String(n).padStart(2, '0');
-  const y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
-  const lastDay = new Date(y, m, 0).getDate();
-  
-  // บันทึกและล็อกค่าเฉพาะ "วันสิ้นเดือน" เท่านั้น
-  if (d === lastDay) {
-    const slot = `${y}-${pad(m)}-${pad(lastDay)}`;
-    return slot >= APP_START_DATE ? slot : null;
-  }
-  return null;
+  const y = now.getFullYear(), m = now.getMonth() + 1;
+  const slot = `${y}-${pad(m)}-${pad(new Date(y, m, 0).getDate())}`;
+  return slot >= APP_START_DATE ? slot : null;
 };
 export default function PortfolioApp() {
   const [activeTab, setActiveTab] = useState(3);
@@ -485,19 +530,17 @@ export default function PortfolioApp() {
   };
 const saveHistoryIfNeeded = async (list, rate) => {
   const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
-  const invested = (list || []).reduce((s, h) => s + calcAssetMarketValue(h, rate), 0);
-  const cost = (list || []).reduce((s, h) => s + calcAssetCostValue(h, rate), 0);
-  const totalAssetVal = invested + (tc - cost + ca);
 
   const slot = getCurrentSlotDate();
-  const hist = historyRef.current || [];
-  if (slot && !hist.some((p) => p && p.date === slot)) {
-    await saveHistory([...hist, { date: slot, value: totalAssetVal }]);
+  if (slot) {
+    const rest = (historyRef.current || []).filter((p) => p && p.date !== slot);
+    await saveHistory([...rest, buildHistoryPoint(slot, list, rate, tc, ca)]);
   }
-  const ySlot = getYearEndSlotDate();
-  if (ySlot) {
-    const yh = (yearlyHistoryRef.current || []).filter((p) => p && p.date !== ySlot);
-    await saveYearlyHistory([...yh, { date: ySlot, value: totalAssetVal }]);
+
+  const yr = String(new Date().getFullYear());
+  if (`${yr}-12-31` >= APP_START_DATE) {
+    const restY = (yearlyHistoryRef.current || []).filter((p) => p && String(p.date).slice(0, 4) !== yr);
+    await saveYearlyHistory([...restY, buildHistoryPoint(`${yr}-12-31`, list, rate, tc, ca)]);
   }
 };
   const [ledgerSearchQuery, setLedgerSearchQuery] = useState('');
@@ -509,13 +552,14 @@ const saveHistoryIfNeeded = async (list, rate) => {
 
   useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    if (loading) return;
-    runAutoPriceUpdate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
+ useEffect(() => {
+  if (loading) return;
+  saveHistoryIfNeeded(holdingsRef.current, fxRateRef.current); // บันทึกก่อน แม้ไม่มี Backend
+  runAutoPriceUpdate();                                         // ถ้าดึงราคาได้ จะเขียนทับด้วยราคาใหม่
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [loading]);
 
- const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
+  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
 
   const load = async () => {
     setLoading(true);
@@ -885,53 +929,45 @@ const saveHistoryIfNeeded = async (list, rate) => {
   }, [holdings]);
 
   const historyMonthly = useMemo(() => {
-  const valid = (history || []).filter(h => h && h.date >= '2026-11-30').sort((a, b) => (a?.date || '').localeCompare(b?.date || ''));
-  
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const currentYm = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-  
-  // กรองเอาข้อมูลเดือนปัจจุบันออกชั่วคราว เพื่อนำค่าปัจจุบันแบบเรียลไทม์มาแสดงเป็นจุดล่าสุดแทน
-  const pastEntries = valid.filter(h => !String(h.date || '').startsWith(currentYm));
-  const slice72 = [...pastEntries, { date: `${currentYm}-01`, value: displayTotalValue }].slice(-12);
+  const now = new Date();
+  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-  if (slice72.length === 0) {
-    return [{ rawDate: '2026-11-30', date: 'พ.ย.26', value: displayTotalValue }];
-  }
+  // จุดอดีตที่บันทึกไว้ (ไม่รวมเดือนปัจจุบัน) เก็บเดือนละ 1 จุด
+  const byMonth = {};
+  (history || [])
+    .filter((h) => h && h.date && h.date >= APP_START_DATE && !String(h.date).startsWith(currentYm))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .forEach((h) => { byMonth[String(h.date).slice(0, 7)] = h; });
 
-  return slice72.map((h) => {
-    const [yyyy, mm] = (h.date || '').split('-');
-    const mName = months[parseInt(mm, 10) - 1] || '';
-    const yShort = (yyyy || '').slice(-2);
-    const labelStr = `${mName}${yShort}`;
-    
-    // ถ้าเป็นเดือนปัจจุบัน ให้ใช้ค่าเรียลไทม์ (displayTotalValue) ทันที
-    const isCurrentMonth = `${yyyy}-${mm}` === currentYm;
-    const val = isCurrentMonth ? displayTotalValue : h.value;
+  // จุดล่าสุด = ค่าสดของเดือนนี้
+  const live = buildHistoryPoint(`${currentYm}-01`, holdings, fxRate, totalCapital, cashAdjTotal);
+  const all = [...Object.keys(byMonth).sort().map((ym) => byMonth[ym]), live].slice(-12);
 
+  return all.map((h) => {
+    const [yyyy, mm] = String(h.date).split('-');
     return {
+      ...h,                                   // เก็บฟิลด์ capital, investedCost ฯลฯ ไว้
       rawDate: h.date,
-      date: labelStr,
-      value: val
+      date: `${months[parseInt(mm, 10) - 1] || ''}${(yyyy || '').slice(-2)}`,
     };
   });
-}, [history, displayTotalValue]);
+}, [history, holdings, fxRate, totalCapital, cashAdjTotal]);
 
- const historyYearlyIndependent = useMemo(() => {
+const historyYearlyIndependent = useMemo(() => {
   const currentYr = String(new Date().getFullYear());
+  const startYr = APP_START_DATE.slice(0, 4);
   const past = (yearlyHistory || [])
-    .filter((h) => h && String(h.date).slice(0, 4) >= APP_START_DATE.slice(0, 4))
-    .filter((h) => String(h.date).slice(0, 4) !== currentYr)   // ปีนี้ใช้ค่าสดแทน
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    .filter((h) => h && h.date)
+    .map((h) => ({ ...h, date: String(h.date).slice(0, 4) }))
+    .filter((h) => h.date >= startYr && h.date !== currentYr)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
-  const live = { date: currentYr, value: displayTotalValue };
-  return [...past, live]
-    .slice(-10)
-    .map((h) => ({ ...h, date: String(h.date).slice(0, 4), rawDate: `${String(h.date).slice(0, 4)}-12-31` }));
-}, [yearlyHistory, displayTotalValue]);
-
-  const chartDataTotal = useMemo(() => {
+  const live = buildHistoryPoint(currentYr, holdings, fxRate, totalCapital, cashAdjTotal);
+  return [...past, live].slice(-10).map((h) => ({ ...h, rawDate: `${h.date}-12-31` }));
+}, [yearlyHistory, holdings, fxRate, totalCapital, cashAdjTotal]);
+  
+   const chartDataTotal = useMemo(() => {
     const isYearMode = graphModeTotal === 'year';
     const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
     return dataSrc.map(h => ({ date: h.date, value: h.value, principal: totalCapital }));
