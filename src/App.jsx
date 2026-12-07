@@ -2740,7 +2740,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartDataTotal} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
+                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalCapital)} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'value' ? 'มูลค่าพอร์ต' : 'เงินต้น']} />
                         <Line type="monotone" dataKey="value" stroke="var(--gold)" strokeWidth={2} dot={false} name="value" isAnimationActive={false} />
                         <Line type="monotone" dataKey="principal" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="principal" isAnimationActive={false} />
@@ -2773,7 +2773,7 @@ const saveHistoryIfNeeded = async (list, rate) => {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartDataGainCard} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
+                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(totalInvestedValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่ารวม' : 'ต้นทุน']} />
                         <Line type="monotone" dataKey="gain" stroke="#10b981" strokeWidth={2} dot={false} name="gain" isAnimationActive={false} />
                         <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
