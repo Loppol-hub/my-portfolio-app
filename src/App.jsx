@@ -2529,7 +2529,7 @@ const historyYearlyIndependent = useMemo(() => {
                               <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
                               <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
                               <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
-                              <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={chartDataUs.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} /> 
+                              <Line type="monotone" dataKey="gain" stroke="#38bdf8" strokeWidth={2} dot={chartDataUs.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} /> 
                               <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
                             </LineChart>
                           </ResponsiveContainer>
@@ -2811,7 +2811,7 @@ const historyYearlyIndependent = useMemo(() => {
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
                         <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(totalInvestedValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่ารวม' : 'ต้นทุน']} />
-                        <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={chartDataGainCard.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} />
+                        <Line type="monotone" dataKey="gain" stroke="#34d399" strokeWidth={2} dot={chartDataGainCard.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} />
                         <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
                       </LineChart>
                     </ResponsiveContainer>
