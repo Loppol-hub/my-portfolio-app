@@ -416,6 +416,23 @@ const getCurrentSlotDate = (now = new Date()) => {
   const slot = `${y}-${pad(m)}-${pad(new Date(y, m, 0).getDate())}`;
   return slot >= APP_START_DATE ? slot : null;
 };
+
+const saveHistoryIfNeeded = async (list, rate) => {
+  const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
+  
+  const slot = getCurrentSlotDate();
+  if (slot) {
+    const rest = (historyRef.current || []).filter((p) => p && p.date !== slot);
+    await saveHistory([...rest, buildHistoryPoint(slot, list, rate, tc, ca)]);
+  }
+
+  const yr = String(new Date().getFullYear());
+  if (`${yr}-12-31` >= APP_START_DATE) {
+    const restY = (yearlyHistoryRef.current || []).filter((p) => p && String(p.date).slice(0, 4) !== yr);
+    await saveYearlyHistory([...restY, buildHistoryPoint(`${yr}-12-31`, list, rate, tc, ca)]);
+  }
+};
+
 export default function PortfolioApp() {
   const [activeTab, setActiveTab] = useState(3);
   const [holdings, setHoldings] = useState([]);
@@ -528,21 +545,7 @@ export default function PortfolioApp() {
     setPanel('cashManage');
     showToast('บันทึกสำเร็จ');
   };
-const saveHistoryIfNeeded = async (list, rate) => {
-  const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
 
-  const slot = getCurrentSlotDate();
-  if (slot) {
-    const rest = (historyRef.current || []).filter((p) => p && p.date !== slot);
-    await saveHistory([...rest, buildHistoryPoint(slot, list, rate, tc, ca)]);
-  }
-
-  const yr = String(new Date().getFullYear());
-  if (`${yr}-12-31` >= APP_START_DATE) {
-    const restY = (yearlyHistoryRef.current || []).filter((p) => p && String(p.date).slice(0, 4) !== yr);
-    await saveYearlyHistory([...restY, buildHistoryPoint(`${yr}-12-31`, list, rate, tc, ca)]);
-  }
-};
   const [ledgerSearchQuery, setLedgerSearchQuery] = useState('');
 
   const [graphModeTotal, setGraphModeTotal] = useState('all');
