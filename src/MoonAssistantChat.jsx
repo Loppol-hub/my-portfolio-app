@@ -443,6 +443,7 @@ export default function MoonAssistantChat() {
           userMessage: customText || inputMessage,
           customPrompt,
           fileContent,
+          messages, // <--- แนบประวัติการสนทนาส่งไปให้ Backend จดจำความต่อเนื่อง
           ...extraParams
         }),
       });
