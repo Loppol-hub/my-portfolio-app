@@ -408,20 +408,135 @@ const getDynamicDomain = (val1, val2) => {
 };
 
 const APP_START_DATE = '2026-12-31';
+// สลอตของเดือนปัจจุบัน = วันสิ้นเดือน และเขียนทับทุกครั้งที่อัปเดตราคา
+// พอข้ามเดือน สลอตเดือนเก่าจะไม่ถูกแตะอีก กลายเป็นค่าล็อกโดยอัตโนมัติ
 const getCurrentSlotDate = (now = new Date()) => {
   const pad = (n) => String(n).padStart(2, '0');
   const y = now.getFullYear(), m = now.getMonth() + 1;
   const slot = `${y}-${pad(m)}-${pad(new Date(y, m, 0).getDate())}`;
   return slot >= APP_START_DATE ? slot : null;
 };
+export default function PortfolioApp() {
+  const [activeTab, setActiveTab] = useState(3);
+  const [holdings, setHoldings] = useState([]);
+  const [tradeLogs, setTradeLogs] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [yearlyHistory, setYearlyHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [formError, setFormError] = useState('');
+  const [updateDraft, setUpdateDraft] = useState({});
+  const [toast, setToast] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState(null);
+  
+  const [editingLog, setEditingLog] = useState(null);
+  const [tradeLogForm, setTradeLogForm] = useState({ quantity: '', price: '', fee: '', pnl: '', date: todayStr(), note: '' });
 
+  const [pendingImport, setPendingImport] = useState(null);
+  const [importError, setImportError] = useState('');
+  const fileInputRef = useRef(null);
+  const [chartModeByType, setChartModeByType] = useState({});
+  const cashCtxRef = useRef({ totalCapital: 0, cashAdjTotal: 0 });
+  const [tradeModalOpen, setTradeModalOpen] = useState(false);
+  const [tradeFilterType, setTradeFilterType] = useState('all');
+  const [showCatMenu, setShowCatMenu] = useState(false);
+  const [tradeSearchQuery, setTradeSearchQuery] = useState('');
+  const [tradeStartDate, setTradeStartDate] = useState('');
+  const [tradeEndDate, setTradeEndDate] = useState('');
+
+  const [expandedLotsId, setExpandedLotsId] = useState(null);
+
+  const [sortModeByType, setSortModeByType] = useState({});
+  const cycleSortMode = (typeKey, maxMode = 2) => {
+    setSortModeByType((prev) => {
+      const current = prev[typeKey] || 0;
+      const next = (current + 1) % (maxMode + 1);
+      return { ...prev, [typeKey]: next };
+    });
+  };
+
+  const [excludedTypes, setExcludedTypes] = useState({});
+  const toggleChartMode = (typeKey) => {
+    setChartModeByType((prev) => ({ ...prev, [typeKey]: prev[typeKey] === 'industry' ? 'holding' : 'industry' }));
+  };
+
+  const toggleTypeInclusion = (typeKey) => {
+    setExcludedTypes((prev) => {
+      const next = { ...prev, [typeKey]: !prev[typeKey] };
+      window.storage.set('excluded-types', JSON.stringify(next), false).catch(() => {});
+      return next;
+    });
+  };
+
+  const [backendUrl, setBackendUrl] = useState('');
+  const [backendDraft, setBackendDraft] = useState('');
+  const [fetchingPrices, setFetchingPrices] = useState(false);
+  const [fetchIssues, setFetchIssues] = useState([]);
+  const [fxRate, setFxRate] = useState(36.5);
+  const [fxDraft, setFxDraft] = useState('36.5');
+  const [fetchingFx, setFetchingFx] = useState(false);
+  const holdingsRef = useRef(holdings);
+  const historyRef = useRef(history);
+  const yearlyHistoryRef = useRef(yearlyHistory);
+  const fxRateRef = useRef(fxRate);
+  const backendUrlRef = useRef(backendUrl);
+  useEffect(() => { holdingsRef.current = holdings; }, [holdings]);
+  useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => { yearlyHistoryRef.current = yearlyHistory; }, [yearlyHistory]);
+  useEffect(() => { fxRateRef.current = fxRate; }, [fxRate]);
+  useEffect(() => { backendUrlRef.current = backendUrl; }, [backendUrl]);
+  const [initialCapital, setInitialCapital] = useState(0);
+  const [initialCapitalDraft, setInitialCapitalDraft] = useState('');
+  const [ledger, setLedger] = useState([]);
+  const [ledgerType, setLedgerType] = useState(null);
+  const [ledgerAmount, setLedgerAmount] = useState('');
+  const [ledgerSign, setLedgerSign] = useState('+');
+  const [ledgerError, setLedgerError] = useState('');
+  const [ledgerNote, setLedgerNote] = useState('');
+  const [ledgerDate, setLedgerDate] = useState('');
+
+  const openLedgerForm = (type) => {
+    setLedgerType(type);
+    setLedgerAmount('');
+    setLedgerSign('+');
+    setLedgerError('');
+    setLedgerNote('');
+    setLedgerDate(todayStr());
+    setPanel('ledger');
+  };
+
+  const submitLedger = () => {
+    const amt = parseFloat(ledgerAmount);
+    if (isNaN(amt) || amt <= 0) {
+      setLedgerError('กรอกจำนวนเงินให้ถูกต้อง');
+      return;
+    }
+    const finalAmount = ledgerType === 'rebalance' && ledgerSign === '-' ? -amt : amt;
+    const newEntry = {
+      id: Date.now().toString(),
+      type: ledgerType,
+      amount: ledgerType === 'rebalance' ? finalAmount : Math.abs(finalAmount),
+      date: ledgerDate || todayStr(),
+      note: ledgerNote.trim()
+    };
+    const next = [newEntry, ...(ledger || [])];
+    saveLedger(next);
+    setPanel('cashManage');
+    showToast('บันทึกสำเร็จ');
+  };
 const saveHistoryIfNeeded = async (list, rate) => {
   const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
+
   const slot = getCurrentSlotDate();
   if (slot) {
     const rest = (historyRef.current || []).filter((p) => p && p.date !== slot);
     await saveHistory([...rest, buildHistoryPoint(slot, list, rate, tc, ca)]);
   }
+
   const yr = String(new Date().getFullYear());
   if (`${yr}-12-31` >= APP_START_DATE) {
     const restY = (yearlyHistoryRef.current || []).filter((p) => p && String(p.date).slice(0, 4) !== yr);
@@ -560,6 +675,10 @@ const saveHistoryIfNeeded = async (list, rate) => {
     const arr = Array.isArray(next) ? next : [];
     setLedger(arr);
     try { await window.storage.set('cash-ledger', JSON.stringify(arr), false); } catch (e) { /* ignore */ }
+  };
+
+  const getEffectiveRate = (type, rate) => {
+    return parseFloat(rate) || 36.5;
   };
 
     const enriched = useMemo(() => {
@@ -3617,4 +3736,4 @@ const historyYearlyIndependent = useMemo(() => {
       <MoonAssistantChat />
     </div>
   );
-
+}
