@@ -74,14 +74,14 @@ const sanitizeAndPruneHistory = (histList) => {
   const map = {};
   histList.forEach(item => {
     if (item && item.date && typeof item.value === 'number') {
-      map[item.date] = item.value;
+      map[item.date] = { value: item.value, cost: item.cost || 0 };
     }
   });
   return Object.keys(map)
     .sort()
     .filter(date => date >= '2026-11-30')
     .slice(-12)
-    .map(date => ({ date, value: map[date] }));
+    .map(date => ({ date, value: map[date].value, cost: map[date].cost }));
 };
 
 const sanitizeAndPruneYearlyHistory = (histList) => {
@@ -90,13 +90,13 @@ const sanitizeAndPruneYearlyHistory = (histList) => {
   histList.forEach(item => {
     if (item && item.date && typeof item.value === 'number') {
       const yr = String(item.date).slice(0, 4);
-      map[yr] = item.value;
+      map[yr] = { value: item.value, cost: item.cost || 0 };
     }
   });
   return Object.keys(map)
     .sort()
     .slice(-10)
-    .map(date => ({ date, value: map[date] }));
+    .map(date => ({ date, value: map[date].value, cost: map[date].cost }));
 };
 
 const getBiMonthlySlotDate = () => {
@@ -485,19 +485,19 @@ export default function PortfolioApp() {
   };
 const saveHistoryIfNeeded = async (list, rate) => {
   const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
-  const invested = (list || []).reduce((s, h) => s + calcAssetMarketValue(h, rate), 0);
-  const cost = (list || []).reduce((s, h) => s + calcAssetCostValue(h, rate), 0);
+  const invested = (list || []).filter(h => h && h.type !== 'cash').reduce((s, h) => s + calcAssetMarketValue(h, rate), 0);
+  const cost = (list || []).filter(h => h && h.type !== 'cash').reduce((s, h) => s + calcAssetCostValue(h, rate), 0);
   const totalAssetVal = invested + (tc - cost + ca);
 
   const slot = getCurrentSlotDate();
   const hist = historyRef.current || [];
   if (slot && !hist.some((p) => p && p.date === slot)) {
-    await saveHistory([...hist, { date: slot, value: totalAssetVal }]);
+    await saveHistory([...hist, { date: slot, value: totalAssetVal, cost: cost }]);
   }
   const ySlot = getYearEndSlotDate();
   if (ySlot) {
     const yh = (yearlyHistoryRef.current || []).filter((p) => p && p.date !== ySlot);
-    await saveYearlyHistory([...yh, { date: ySlot, value: totalAssetVal }]);
+    await saveYearlyHistory([...yh, { date: ySlot, value: totalAssetVal, cost: cost }]);
   }
 };
   const [ledgerSearchQuery, setLedgerSearchQuery] = useState('');
@@ -990,17 +990,17 @@ const saveHistoryIfNeeded = async (list, rate) => {
     return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: thCost }));
   }, [historyMonthly, historyYearlyIndependent, graphModeTh, enriched]);
 
-  const chartDataUs = useMemo(() => {
-    const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
-    const usCost = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
-    const usVal = usHoldings.reduce((s, h) => s + (h?.marketValue || 0), 0);
-    const isYearMode = graphModeUs === 'year';
-    const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
-    const latestVal = dataSrc[dataSrc.length - 1]?.value || (usVal || 1);
-    const ratio = latestVal > 0 ? usVal / latestVal : 1;
-    return dataSrc.map(h => ({ date: h.date, gain: h.value * ratio, cost: usCost }));
-  }, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
-
+ const chartDataUs = useMemo(() => {
+  const usHoldings = (enriched || []).filter((h) => h && h.type === 'foreign_stock');
+  const usCost = usHoldings.reduce((s, h) => s + (h?.costValue || 0), 0);
+  const isYearMode = graphModeUs === 'year';
+  const dataSrc = isYearMode ? historyYearlyIndependent : historyMonthly;
+  return dataSrc.map(h => ({
+    date: h.date,
+    gain: h.value,
+    cost: h.cost !== undefined ? h.cost : usCost
+  }));
+}, [historyMonthly, historyYearlyIndependent, graphModeUs, enriched]);
   const openAdd = () => { 
     setForm({ 
       ...emptyForm, 
