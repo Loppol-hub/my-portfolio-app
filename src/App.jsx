@@ -235,7 +235,14 @@ function darken(hex, amt) {
 
 function ExplodedPie3D({ data, rx = 88, depth = 20, explode = 7 }) {
   const safeData = Array.isArray(data) ? data : [];
-  const total = safeData.reduce((s, d) => s + (d?.value || 0), 0);
+  const cleanedData = safeData
+    .map((d) => ({
+      ...d,
+      value: Math.max(0, Number(d?.value) || 0),
+    }))
+    .filter((d) => d.value > 0);
+  const totalCleaned = cleanedData.reduce((sum, d) => sum + d.value, 0);
+
   const ry = rx * 0.55;
   const pad = explode + 12;
   const width = rx * 2 + pad * 2;
@@ -243,19 +250,12 @@ function ExplodedPie3D({ data, rx = 88, depth = 20, explode = 7 }) {
   const cx = rx + pad;
   const cy = ry + pad;
 
-  if (isNaN(total) || total <= 0 || safeData.length === 0) {
+  if (isNaN(totalCleaned) || totalCleaned <= 0 || cleanedData.length === 0) {
     return <div className="pf-pie-empty" style={{ width, height }} />;
   }
 
   const topPt = (theta, ox, oy) => ({ x: ox + rx * Math.sin(theta), y: oy - ry * Math.cos(theta) });
   const botPt = (theta, ox, oy) => { const p = topPt(theta, ox, oy); return { x: p.x, y: p.y + depth }; };
-
-  const cleanedData = (safeData || []).map(d => ({
-  ...d,
-  value: Math.max(0, Number(d?.value) || 0)
-})).filter(d => d.value > 0);
-
-const totalCleaned = cleanedData.reduce((sum, d) => sum + d.value, 0);
 
 let cursor = 0;
 const slices = cleanedData.map((d) => {
@@ -390,21 +390,37 @@ const INSTRUMENT_RANK = { stock: 0, dr: 1, etf: 2 };
 const getDynamicDomain = (val1, val2) => {
   const v1 = parseFloat(val1) || 0;
   const v2 = parseFloat(val2) || 0;
-  
+
   const minVal = Math.min(v1, v2);
   const maxVal = Math.max(v1, v2);
-  
-  if (maxVal === 0) return [0, 10000];
 
-  // คำนวณช่วงห่าง (Spread) ให้พอดี ไม่กว้างเกินไป
+  if (minVal === 0 && maxVal === 0) return [0, 10000];
+
   const range = maxVal - minVal;
-  const padding = Math.max(range * 0.5, maxVal * 0.05, 2000);
+  const padding = Math.max(range * 0.5, Math.abs(maxVal) * 0.05, Math.abs(minVal) * 0.05, 2000);
 
-  // กำหนดขอบล่างและขอบบนให้เกาะกลุ่มกับตัวเลขจริง
-  const bottom = Math.max(0, Math.floor((minVal - padding) / 1000) * 1000);
+  const bottom = minVal >= 0
+    ? Math.max(0, Math.floor((minVal - padding) / 1000) * 1000)
+    : Math.floor((minVal - padding) / 1000) * 1000;
   const top = Math.ceil((maxVal + padding) / 1000) * 1000;
 
   return [bottom, top];
+};
+
+const getSeriesDomain = (series, keys, extraVals = []) => {
+  const nums = [];
+  (series || []).forEach((pt) => {
+    if (!pt) return;
+    keys.forEach((k) => {
+      if (typeof pt[k] === 'number' && !isNaN(pt[k])) nums.push(pt[k]);
+    });
+  });
+  extraVals.forEach((v) => {
+    const n = parseFloat(v);
+    if (!isNaN(n)) nums.push(n);
+  });
+  if (nums.length === 0) return [0, 10000];
+  return getDynamicDomain(Math.min(...nums), Math.max(...nums));
 };
 
 const APP_START_DATE = '2026-12-31';
@@ -522,7 +538,8 @@ export default function PortfolioApp() {
       type: ledgerType,
       amount: ledgerType === 'rebalance' ? finalAmount : Math.abs(finalAmount),
       date: ledgerDate || todayStr(),
-      note: ledgerNote.trim()
+      note: ledgerNote.trim(),
+      ...(ledgerType === 'dividend' ? { invested: totalInvestedCost } : {})
     };
     const next = [newEntry, ...(ledger || [])];
     saveLedger(next);
@@ -874,11 +891,15 @@ export default function PortfolioApp() {
 
   const yearSummary = useMemo(() => {
     const d = { capital_add: 0, capital_reduce: 0, profit: 0, loss: 0, dividend: 0, rebalance: 0, fee: 0 };
+    let rebalanceIn = 0;
+    let rebalanceOut = 0;
     (combinedLedger || []).forEach((e) => {
       if (e && (e?.date || '').slice(0, 4) === selectedYear) {
         const amt = parseFloat(e.amount) || 0;
         if (e.type === 'rebalance') {
           d.rebalance = (d.rebalance || 0) + amt;
+          if (amt >= 0) rebalanceIn += amt;
+          else rebalanceOut += Math.abs(amt);
         } else if (e.type === 'fee') {
           d.fee = (d.fee || 0) + amt;
         } else if (d[e.type] !== undefined) {
@@ -887,8 +908,8 @@ export default function PortfolioApp() {
       }
     });
     const net = d.capital_add - d.capital_reduce - d.fee + d.profit - d.loss + d.dividend + d.rebalance;
-    const totalIn = d.capital_add + d.profit + d.dividend + (d.rebalance > 0 ? d.rebalance : 0);
-    const totalOut = d.capital_reduce + d.fee + d.loss + (d.rebalance < 0 ? Math.abs(d.rebalance) : 0);
+    const totalIn = d.capital_add + d.profit + d.dividend + rebalanceIn;
+    const totalOut = d.capital_reduce + d.fee + d.loss + rebalanceOut;
     const totalFlow = totalIn + totalOut;
     const inPct = totalFlow > 0 ? (totalIn / totalFlow) * 100 : 0;
     return { ...d, net, totalIn, totalOut, inPct };
@@ -1222,43 +1243,49 @@ const historyYearlyIndependent = useMemo(() => {
 
   const fetchAutoPrices = async () => {
     if (!backendUrl) { showToast('ยังไม่ได้ตั้งค่า Backend URL'); return; }
-    const eligible = (holdings || []).filter((h) => h && typeInfo(h.type).market && h.ticker);
+    const eligible = (holdings || []).filter((h) => h && typeInfo(h.type).market && (h.ticker || h.type === 'gold'));
     if (eligible.length === 0) { showToast('ไม่มีรายการที่ใส่สัญลักษณ์ไว้'); return; }
     setFetchingPrices(true);
     try {
-      const items = eligible.map((h) => ({ id: h.id, ticker: h.ticker, market: typeInfo(h.type).market }));
-      items.push({ id: '__fx__', ticker: 'USDTHB', market: 'fx' });
-      const res = await fetch(backendUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
-      });
-      if (!res.ok) throw new Error('bad response');
-      const data = await res.json();
       const next = { ...updateDraft };
       const failedNames = [];
       let okCount = 0;
       let currentFx = typeof fxRate === 'number' ? fxRate : 1;
-      const fxResult = (data.results || []).find((r) => r && r.id === '__fx__');
-      if (fxResult && typeof fxResult.price === 'number') {
-        setFxRate(fxResult.price);
-        setFxDraft(String(fxResult.price));
-        window.storage.set('fx-usdthb', String(fxResult.price), false).catch(() => {});
-        currentFx = fxResult.price;
-      }
-      (data.results || []).forEach((r) => {
-        if (!r || r.id === '__fx__') return;
-        if (typeof r.price === 'number') {
-          okCount++;
-          const holding = eligible.find((x) => x && x.id === r.id);
-          let updatedPrice = r.price;
-          if (holding && holding.type === 'crypto' && holding.currency === 'THB') { updatedPrice = r.price * currentFx; }
-          next[r.id] = String(updatedPrice);
-        } else {
-          const h = eligible.find((x) => x && x.id === r.id);
-          failedNames.push(h ? h.name : r.id);
+
+      for (let i = 0; i < eligible.length; i += 49) {
+        const chunk = eligible.slice(i, i + 49);
+        const items = chunk.map((h) => ({ id: h.id, ticker: h.ticker || (h.type === 'gold' ? 'XAU' : ''), market: typeInfo(h.type).market }));
+        if (i === 0) items.push({ id: '__fx__', ticker: 'USDTHB', market: 'fx' });
+        const res = await fetch(backendUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        if (!res.ok) throw new Error('bad response');
+        const data = await res.json();
+        const fxResult = (data.results || []).find((r) => r && r.id === '__fx__');
+        if (fxResult && typeof fxResult.price === 'number') {
+          setFxRate(fxResult.price);
+          setFxDraft(String(fxResult.price));
+          window.storage.set('fx-usdthb', String(fxResult.price), false).catch(() => {});
+          currentFx = fxResult.price;
         }
-      });
+        (data.results || []).forEach((r) => {
+          if (!r || r.id === '__fx__') return;
+          if (typeof r.price === 'number') {
+            okCount++;
+            const holding = chunk.find((x) => x && x.id === r.id);
+            let updatedPrice = r.price;
+            if (holding && (holding.type === 'crypto' || holding.type === 'gold') && holding.currency === 'THB') {
+              updatedPrice = r.price * currentFx;
+            }
+            next[r.id] = String(updatedPrice);
+          } else {
+            const h = chunk.find((x) => x && x.id === r.id);
+            failedNames.push(h ? h.name : r.id);
+          }
+        });
+      }
       setUpdateDraft(next);
       setFetchIssues(failedNames);
       showToast(`ดึงราคาสำเร็จ จำนวน ${okCount} ตัว`);
@@ -1366,7 +1393,9 @@ const historyYearlyIndependent = useMemo(() => {
         currentAvg = newAvg;
         currentQty = newQty;
         currentTotalCostThb = currentTotalCostThb + addTotalCostThb;
-        currentPrice = addPrice;
+        if (!form.tradeDate || form.tradeDate >= todayStr()) {
+          currentPrice = addPrice;
+        }
 
         const feeEntryId = Date.now().toString() + '_fee';
         if (excludeFeeFromCost && feeThb > 0) {
@@ -1450,7 +1479,9 @@ const historyYearlyIndependent = useMemo(() => {
 
         currentTotalCostThb = currentTotalCostThb - costThbSold;
         if (currentQty === 0) currentTotalCostThb = 0;
-        currentPrice = sellPrice;
+        if (!form.tradeDate || form.tradeDate >= todayStr()) {
+          currentPrice = sellPrice;
+        }
 
         newLogs.unshift({
           id: Date.now().toString(),
@@ -1464,7 +1495,7 @@ const historyYearlyIndependent = useMemo(() => {
           quantity: sellQty,
           price: sellPrice,
           fee: feeAmount,
-          isFeeThb: true,
+          isFeeThb: form.type === 'th_stock' || !isDirectFee || form.feeCurrency !== 'USD',
           feeThbRecord: feeThb,
           ledgerFeeId: excludeFeeFromCost && feeThb > 0 ? sellFeeEntryId : null,
           pnl: pnlAssetCurrency,
@@ -1652,6 +1683,11 @@ const historyYearlyIndependent = useMemo(() => {
     // คำนวณค่าธรรมเนียมในหน่วยบาทและหน่วยดอลลาร์
     const feeThb = !isNaN(inputFee) ? inputFee : (editingLog.feeThbRecord || 0);
     const feeVal = isUsdLog && fx > 0 ? feeThb / fx : feeThb;
+    const excludeFee = isFeeExcludedFromAssetCost(editingLog.assetType, editingLog.instrumentType);
+    const subtotalThb = qty * price * (isUsdLog ? fx : 1);
+    const recalculatedTotalCostThb = editingLog.action === 'buy'
+      ? subtotalThb + (excludeFee ? 0 : feeThb)
+      : editingLog.totalCostThb;
 
     const patch = {
       quantity: qty,
@@ -1659,12 +1695,14 @@ const historyYearlyIndependent = useMemo(() => {
       fee: feeVal,
       feeThbRecord: feeThb,
       date: tradeLogForm.date,
-      note: tradeLogForm.note.trim()
+      note: tradeLogForm.note.trim(),
+      ...(recalculatedTotalCostThb !== undefined ? { totalCostThb: recalculatedTotalCostThb } : {})
     };
 
     if (editingLog.action === 'sell' && !isNaN(inputPnl)) {
-      patch.pnlThb = inputPnl;
-      patch.pnl = isUsdLog && fx > 0 ? inputPnl / fx : inputPnl;
+      const preFeePnlThb = excludeFee ? (inputPnl + feeThb) : inputPnl;
+      patch.pnlThb = preFeePnlThb;
+      patch.pnl = isUsdLog && fx > 0 ? preFeePnlThb / fx : preFeePnlThb;
     }
 
     // อัปเดตประวัติการซื้อขาย
@@ -1716,44 +1754,47 @@ const historyYearlyIndependent = useMemo(() => {
     const url = backendUrlRef.current;
     if (!url) return;
     const currentHoldings = holdingsRef.current;
-    const eligible = (currentHoldings || []).filter((h) => h && typeInfo(h.type).market && h.ticker);
+    const eligible = (currentHoldings || []).filter((h) => h && typeInfo(h.type).market && (h.ticker || h.type === 'gold'));
     if (eligible.length === 0) return;
     try {
-      const items = eligible.map((h) => ({ id: h.id, ticker: h.ticker, market: typeInfo(h.type).market }));
-      items.push({ id: '__fx__', ticker: 'USDTHB', market: 'fx' });
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
-      });
-      if (!res.ok) throw new Error('bad response');
-      const data = await res.json();
-      const results = data.results || [];
       const priceById = {};
       const failedNames = [];
-      results.forEach((r) => {
-        if (!r) return;
-        if (r.id === '__fx__') return;
-        if (typeof r.price === 'number') priceById[r.id] = r.price;
-        else {
-          const h = eligible.find((x) => x && x.id === r.id);
-          failedNames.push(h ? h.name : r.id);
-        }
-      });
-      const fxResult = results.find((r) => r && r.id === '__fx__');
       let rate = fxRateRef.current;
-      if (fxResult && typeof fxResult.price === 'number') {
-        rate = fxResult.price;
-        setFxRate(rate);
-        setFxDraft(String(rate));
-        try { await window.storage.set('fx-usdthb', String(rate), false); } catch (e) { /* ignore */ }
+
+      for (let i = 0; i < eligible.length; i += 49) {
+        const chunk = eligible.slice(i, i + 49);
+        const items = chunk.map((h) => ({ id: h.id, ticker: h.ticker || (h.type === 'gold' ? 'XAU' : ''), market: typeInfo(h.type).market }));
+        if (i === 0) items.push({ id: '__fx__', ticker: 'USDTHB', market: 'fx' });
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items }),
+        });
+        if (!res.ok) throw new Error('bad response');
+        const data = await res.json();
+        const results = data.results || [];
+        const fxResult = results.find((r) => r && r.id === '__fx__');
+        if (fxResult && typeof fxResult.price === 'number') {
+          rate = fxResult.price;
+          setFxRate(rate);
+          setFxDraft(String(rate));
+          try { await window.storage.set('fx-usdthb', String(rate), false); } catch (e) { /* ignore */ }
+        }
+        results.forEach((r) => {
+          if (!r || r.id === '__fx__') return;
+          if (typeof r.price === 'number') priceById[r.id] = r.price;
+          else {
+            const h = chunk.find((x) => x && x.id === r.id);
+            failedNames.push(h ? h.name : r.id);
+          }
+        });
       }
-      
+
       const latestHoldings = holdingsRef.current;
       const nextHoldings = (latestHoldings || []).map((h) => {
         if (!h || priceById[h.id] === undefined) return h;
         let updatedPrice = priceById[h.id];
-        if (h.type === 'crypto' && h.currency === 'THB') { updatedPrice = updatedPrice * rate; }
+        if ((h.type === 'crypto' || h.type === 'gold') && h.currency === 'THB') { updatedPrice = updatedPrice * rate; }
         return { ...h, currentPrice: updatedPrice, lastUpdated: todayStr() };
       });
       await saveHoldings(nextHoldings);
@@ -1814,7 +1855,7 @@ const historyYearlyIndependent = useMemo(() => {
   };
 
   const exportData = () => {
-    const payload = { app: 'portfolio-tracker', version: 2, exportedAt: new Date().toISOString(), holdings, tradeLogs, history, yearlyHistory, fxRate, backendUrl, initialCapital, ledger };
+    const payload = { app: 'portfolio-tracker', version: 2, exportedAt: new Date().toISOString(), holdings, tradeLogs, history, yearlyHistory, fxRate, backendUrl, initialCapital, ledger, excludedTypes };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1870,6 +1911,9 @@ const historyYearlyIndependent = useMemo(() => {
     try { await window.storage.set('initial-capital', String(capital), false); } catch (e) { /* ignore */ }
 
     await saveLedger(Array.isArray(pendingImport.ledger) ? pendingImport.ledger : []);
+    const importedExcluded = pendingImport.excludedTypes && typeof pendingImport.excludedTypes === 'object' ? pendingImport.excludedTypes : {};
+    setExcludedTypes(importedExcluded);
+    try { await window.storage.set('excluded-types', JSON.stringify(importedExcluded), false); } catch (e) { /* ignore */ }
     setPendingImport(null);
     showToast('นำเข้าข้อมูลสำเร็จ');
   };
@@ -1880,9 +1924,12 @@ const historyYearlyIndependent = useMemo(() => {
     await saveHistory([]); 
     await saveYearlyHistory([]);
     await saveLedger([]);
+    setExcludedTypes({});
+    try { await window.storage.set('excluded-types', '{}', false); } catch (e) { /* ignore */ }
     setInitialCapital(0);
     setInitialCapitalDraft('');
     try { await window.storage.set('initial-capital', '0', false); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem('portfolio-snapshot'); localStorage.removeItem('pf_last_saved_year'); } catch (e) { /* ignore */ }
     setConfirmClear(false);
     showToast('ล้างข้อมูลทั้งหมดแล้ว');
   };
@@ -2337,7 +2384,7 @@ const historyYearlyIndependent = useMemo(() => {
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={chartDataTh} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                             <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                            <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
+                            <YAxis stroke="#94a3b8" fontSize={10} domain={getSeriesDomain(chartDataTh, ['gain', 'cost'], [t.value, typeCost])} tickFormatter={(val) => fmt(val, 2)} />
                             <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
                             <Line type="monotone" dataKey="gain" stroke="#C7A344" strokeWidth={2} dot={chartDataTh.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} />
                             <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
@@ -2528,7 +2575,7 @@ const historyYearlyIndependent = useMemo(() => {
                           <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={chartDataUs} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                               <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                              <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(t.value, typeCost)} tickFormatter={(val) => fmt(val, 2)} />
+                              <YAxis stroke="#94a3b8" fontSize={10} domain={getSeriesDomain(chartDataUs, ['gain', 'cost'], [t.value, typeCost])} tickFormatter={(val) => fmt(val, 2)} />
                               <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่า (ต้นทุน+กำไร)' : 'ต้นทุน']} />
                               <Line type="monotone" dataKey="gain" stroke="#38bdf8" strokeWidth={2} dot={chartDataUs.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} /> 
                               <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
@@ -2777,9 +2824,9 @@ const historyYearlyIndependent = useMemo(() => {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartDataTotal} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(displayTotalValue, totalCapital)} tickFormatter={(val) => fmt(val, 2)} />
+                        <YAxis stroke="#94a3b8" fontSize={10} domain={getSeriesDomain(chartDataTotal, ['value', 'principal'], [totalInvestedValue + computedCash, totalCapital])} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'value' ? 'มูลค่าพอร์ต' : 'เงินต้น']} />
-                        <Line type="monotone" dataKey="value" stroke="var(--gold)" strokeWidth={2} dot={false} name="value" isAnimationActive={false} />
+                        <Line type="monotone" dataKey="value" stroke="var(--gold)" strokeWidth={2} dot={chartDataTotal.filter((d) => d.value != null).length < 3 ? { r: 3 } : false} name="value" isAnimationActive={false} />
                         <Line type="monotone" dataKey="principal" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="principal" isAnimationActive={false} />
                       </LineChart>
                     </ResponsiveContainer>
@@ -2810,7 +2857,7 @@ const historyYearlyIndependent = useMemo(() => {
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartDataGainCard} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                         <XAxis dataKey="date" stroke="#94a3b8" fontSize={10} interval={0} />
-                        <YAxis stroke="#94a3b8" fontSize={10} domain={getDynamicDomain(totalInvestedValue, totalInvestedCost)} tickFormatter={(val) => fmt(val, 2)} />
+                        <YAxis stroke="#94a3b8" fontSize={10} domain={getSeriesDomain(chartDataGainCard, ['gain', 'cost'], [totalInvestedValue, totalInvestedCost])} tickFormatter={(val) => fmt(val, 2)} />
                         <Tooltip contentStyle={{ background: '#111827', border: '1px solid var(--divider)', borderRadius: '8px', color: '#fff', fontSize: '12px' }} formatter={(val, name) => [`฿${fmt(val, 2)}`, name === 'gain' ? 'มูลค่ารวม' : 'ต้นทุน']} />
                         <Line type="monotone" dataKey="gain" stroke="#34d399" strokeWidth={2} dot={chartDataGainCard.filter((d) => d.gain != null).length < 3 ? { r: 3 } : false} name="gain" isAnimationActive={false} />
                         <Line type="monotone" dataKey="cost" stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="3 3" dot={false} name="cost" isAnimationActive={false} />
@@ -3640,7 +3687,7 @@ const historyYearlyIndependent = useMemo(() => {
                                 quantity: String(log.quantity ?? ''),
                                 price: String(log.price ?? ''),
                                 fee: String(log.feeThbRecord ?? (isUsdAsset ? (log.fee || 0) * fxRate : (log.fee || ''))),
-                                pnl: String(log.pnlThb ?? (isUsdAsset ? (log.pnl || 0) * fxRate : (log.pnl || ''))),
+                                pnl: String(log.action === 'sell' ? getSellPnlNetThb(log, fxRate) : (log.pnlThb ?? (isUsdAsset ? (log.pnl || 0) * fxRate : (log.pnl || '')))),
                                 date: log.date || todayStr(),
                                 note: log.note || ''
                               });

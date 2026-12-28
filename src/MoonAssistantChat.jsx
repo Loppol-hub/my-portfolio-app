@@ -41,6 +41,7 @@ export default function MoonAssistantChat() {
 
   // ฟังก์ชันสำหรับคัดลอกข้อความ
   const handleCopyText = (text, index) => {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return;
     navigator.clipboard.writeText(text).then(() => {
       setCopiedIndex(index);
       setTimeout(() => setCopiedIndex(null), 2000);
@@ -248,12 +249,21 @@ export default function MoonAssistantChat() {
 
     const updatedWatchlist = currentWatchlist.map(item => {
       const itemName = String(item.name || '').trim().toUpperCase();
+      if (!itemName) return item;
 
-      const matchedHolding = holdingsList.find(h => {
-        const hName = String(h.name || '').trim().toUpperCase();
-        const hTicker = String(h.ticker || '').trim().toUpperCase();
-        return hName === itemName || hTicker === itemName || hName.includes(itemName) || hTicker.includes(itemName);
-      });
+      const matchedHolding =
+        holdingsList.find(h => {
+          const hName = String(h.name || '').trim().toUpperCase();
+          const hTicker = String(h.ticker || '').trim().toUpperCase();
+          return hName === itemName || hTicker === itemName;
+        }) ||
+        (itemName.length >= 3
+          ? holdingsList.find(h => {
+              const hName = String(h.name || '').trim().toUpperCase();
+              const hTicker = String(h.ticker || '').trim().toUpperCase();
+              return hName.includes(itemName) || hTicker.includes(itemName);
+            })
+          : null);
 
       if (matchedHolding) {
         const currentPrice = parseFloat(matchedHolding.currentPrice || matchedHolding.price || matchedHolding.close || 0);
@@ -261,10 +271,12 @@ export default function MoonAssistantChat() {
         const condition = item.condition || '<=';
 
         let isConditionMet = false;
-        if (condition === '<=' && currentPrice > 0 && currentPrice <= targetPrice) {
-          isConditionMet = true;
-        } else if (condition === '>=' && currentPrice >= targetPrice) {
-          isConditionMet = true;
+        if (currentPrice > 0 && targetPrice > 0) {
+          if (condition === '<=' && currentPrice <= targetPrice) {
+            isConditionMet = true;
+          } else if (condition === '>=' && currentPrice >= targetPrice) {
+            isConditionMet = true;
+          }
         }
 
         if (isConditionMet) {
@@ -278,8 +290,8 @@ export default function MoonAssistantChat() {
             stateChanged = true;
           }
         } else {
-          if (item.alerted) {
-            item = { ...item, alerted: false };
+          if (item.alerted || item.triggered) {
+            item = { ...item, alerted: false, triggered: false };
             stateChanged = true;
           }
         }
