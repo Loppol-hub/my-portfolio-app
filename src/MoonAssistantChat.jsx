@@ -17,9 +17,11 @@ export default function MoonAssistantChat() {
   
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [fileContent, setFileContent] = useState('');
+  const [fileData, setFileData] = useState(null);
 
   const [copiedIndex, setCopiedIndex] = useState(null);
 
+  const hasLoadedChatRef = useRef(false);
   const chatContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -192,6 +194,16 @@ export default function MoonAssistantChat() {
     }
   }, [watchlist]);
 
+  const safeParseJson = (raw, fallback) => {
+    try {
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch (e) {
+      return fallback;
+    }
+  };
+
   // ฟังก์ชันโหลดข้อมูลพอร์ตอย่างมีประสิทธิภาพ
   const loadPortfolioHoldings = async () => {
     try {
@@ -204,7 +216,7 @@ export default function MoonAssistantChat() {
         }
       }
       if (holdings.length === 0) {
-        const stored = localStorage.getItem('holdings');
+        const stored = localStorage.getItem('pf:holdings') || localStorage.getItem('holdings');
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) holdings = parsed;
@@ -213,7 +225,7 @@ export default function MoonAssistantChat() {
       setPortfolioHoldings(holdings);
       return holdings;
     } catch (e) {
-      const stored = localStorage.getItem('holdings');
+      const stored = localStorage.getItem('pf:holdings') || localStorage.getItem('holdings');
       if (stored) {
         try {
           const parsed = JSON.parse(stored);
@@ -278,7 +290,7 @@ export default function MoonAssistantChat() {
     if (newMessages.length > 0) {
       setMessages(prev => [
         ...prev,
-        ...newMessages.map(alertText => ({ sender: 'ai', text: alertText, sources: [] }))
+        ...newMessages.map(alertText => ({ sender: 'ai', text: alertText, sources: [], timestamp: Date.now(), isNotice: true }))
       ]);
     }
 
@@ -291,8 +303,8 @@ export default function MoonAssistantChat() {
 
   const loadHoldingsAsync = async () => {
     const holdings = await loadPortfolioHoldings();
-    const currentWL = JSON.parse(localStorage.getItem('moon_watchlist') || '[]');
-    if (currentWL.length > 0 && holdings.length > 0) {
+    const currentWL = safeParseJson(localStorage.getItem('moon_watchlist'), []);
+    if (Array.isArray(currentWL) && currentWL.length > 0 && holdings.length > 0) {
       checkWatchlistAlerts(holdings, currentWL);
     }
   };
@@ -300,15 +312,15 @@ export default function MoonAssistantChat() {
   // ตรวจสอบราคาอัตโนมัติทันทีที่คอมโพเนนต์โหลด และเช็คซ้ำทุกๆ 10 วินาที 
   useEffect(() => {
     loadHoldingsAsync();
-    const savedWatchlist = localStorage.getItem('moon_watchlist');
-    if (savedWatchlist) {
-      setWatchlist(JSON.parse(savedWatchlist));
+    const savedWatchlist = safeParseJson(localStorage.getItem('moon_watchlist'), []);
+    if (Array.isArray(savedWatchlist)) {
+      setWatchlist(savedWatchlist);
     }
 
     const interval = setInterval(async () => {
       const holdings = await loadPortfolioHoldings();
-      const currentWL = JSON.parse(localStorage.getItem('moon_watchlist') || '[]');
-      if (currentWL.length > 0 && holdings.length > 0) {
+      const currentWL = safeParseJson(localStorage.getItem('moon_watchlist'), []);
+      if (Array.isArray(currentWL) && currentWL.length > 0 && holdings.length > 0) {
         checkWatchlistAlerts(holdings, currentWL);
       }
     }, 10000); // 
@@ -362,12 +374,17 @@ export default function MoonAssistantChat() {
   useEffect(() => {
     const savedChat = localStorage.getItem('moon_chat_history');
     const savedTime = localStorage.getItem('moon_chat_timestamp');
-    const now = new Date().getTime();
+    const now = Date.now();
 
     if (savedChat && savedTime) {
       const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-      if (now - parseInt(savedTime) < thirtyDays) {
-        setMessages(JSON.parse(savedChat));
+      const parsedTime = parseInt(savedTime, 10);
+      if (!isNaN(parsedTime) && now - parsedTime < thirtyDays) {
+        const parsedChat = safeParseJson(savedChat, []);
+        if (Array.isArray(parsedChat) && parsedChat.length > 0) {
+          hasLoadedChatRef.current = true;
+          setMessages(parsedChat);
+        }
       } else {
         localStorage.removeItem('moon_chat_history');
         localStorage.removeItem('moon_chat_timestamp');
@@ -383,7 +400,11 @@ export default function MoonAssistantChat() {
   useEffect(() => {
     if (messages.length > 0) {
       localStorage.setItem('moon_chat_history', JSON.stringify(messages));
-      localStorage.setItem('moon_chat_timestamp', new Date().getTime().toString());
+      if (hasLoadedChatRef.current) {
+        hasLoadedChatRef.current = false;
+      } else {
+        localStorage.setItem('moon_chat_timestamp', Date.now().toString());
+      }
     }
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
@@ -396,8 +417,12 @@ export default function MoonAssistantChat() {
     const today = new Date().toDateString();
 
     if (lastGreeting !== today) {
-      localStorage.setItem('moon_last_greeting', today);
-      await triggerBackendAction('greeting', 'สวัสดีครับผู้การ! เปิดระบบผู้ช่วยเรียบร้อยแล้ว รายงานสถานะพอร์ตสั้นๆ ให้ฟังหน่อยครับ');
+      // รอให้ App.jsx เขียน portfolio-snapshot รอบแรกเสร็จก่อนเล็กน้อย
+      await new Promise((r) => setTimeout(r, 700));
+      const ok = await triggerBackendAction('greeting', 'สวัสดีครับผู้การ! เปิดระบบผู้ช่วยเรียบร้อยแล้ว รายงานสถานะพอร์ตสั้นๆ ให้ฟังหน่อยครับ');
+      if (ok) {
+        localStorage.setItem('moon_last_greeting', today);
+      }
     }
   };
 
@@ -422,20 +447,28 @@ export default function MoonAssistantChat() {
   };
 
   const triggerBackendAction = async (actionType, customText = '', extraParams = {}) => {
-    if (loading) return; // ป้องกันกดรัวขณะโหลด
+    if (loading) return false; // ป้องกันกดรัวขณะโหลด
     setLoading(true);
 
     const snapshot = await getPortfolioData();
     if (!snapshot) {
       setMessages((prev) => [
         ...prev,
-        { sender: 'ai', text: 'ยังไม่ได้รับข้อมูลพอร์ตล่าสุด กรุณาเปิดหน้าพอร์ตรวมสักครั้งแล้วลองใหม่', sources: [] }
+        { sender: 'ai', text: 'ยังไม่ได้รับข้อมูลพอร์ตล่าสุด กรุณาเปิดหน้าพอร์ตรวมสักครั้งแล้วลองใหม่', sources: [], timestamp: Date.now(), isNotice: true }
       ]);
       setLoading(false);
-      return;
+      return false;
     }
 
     const backendUrl = 'https://portfolio-price-backend.vercel.app/api/apianalyze';
+    const historyForBackend = messages
+      .filter((m) => m && !m.isNotice)
+      .map((m) => ({
+        role: m.sender === 'ai' ? 'model' : 'user',
+        sender: m.sender,
+        text: m.text || '',
+        timestamp: m.timestamp
+      }));
 
     try {
       const response = await fetch(backendUrl, {
@@ -447,52 +480,80 @@ export default function MoonAssistantChat() {
           userMessage: customText || inputMessage,
           customPrompt,
           fileContent,
-          messages, // ประวัติการสนทนาต่อเนื่อง
+          fileData,
+          messages: historyForBackend, // ประวัติการสนทนาต่อเนื่อง
           ...extraParams
         }),
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       const data = await response.json();
       const aiReply = data.analysis || 'สัญญาณขาดหาย ไม่ได้รับข้อมูลจากฐานทัพครับ';
       const aiSources = Array.isArray(data.sources) ? data.sources.slice(0, 5) : [];
+      const nowTs = Date.now();
 
       setMessages((prev) => [
         ...prev,
-        { sender: 'user', text: customText || inputMessage || `[เรียกใช้งานหมวด: ${actionType}]` },
-        { sender: 'ai', text: aiReply, sources: aiSources }
+        { sender: 'user', text: customText || inputMessage || `[เรียกใช้งานหมวด: ${actionType}]`, timestamp: nowTs },
+        { sender: 'ai', text: aiReply, sources: aiSources, timestamp: nowTs }
       ]);
+      return true;
     } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { sender: 'ai', text: '⚠️ เกิดข้อผิดพลาดในการเชื่อมต่อกับระบบ AI หลังบ้านครับ', sources: [] }
+        { sender: 'ai', text: '⚠️ เกิดข้อผิดพลาดในการเชื่อมต่อกับระบบ AI หลังบ้านครับ', sources: [], timestamp: Date.now(), isNotice: true }
       ]);
+      return false;
     } finally {
       setLoading(false);
-      setInputMessage('');
+      if (actionType === 'chat') {
+        setInputMessage('');
+      }
+      if (fileContent || fileData || uploadedFileName) {
+        setFileContent('');
+        setFileData(null);
+        setUploadedFileName('');
+      }
     }
   };
 
   const handleSendMessage = (e) => {
     e.preventDefault();
-    if (!inputMessage.trim() && !fileContent) return;
+    if (!inputMessage.trim() && !fileContent && !fileData) return;
     triggerBackendAction('chat');
   };
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     setUploadedFileName(file.name);
 
     const reader = new FileReader();
+    const isBinaryForGemini = file.type.startsWith('image/') || file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
     reader.onload = (event) => {
-      setFileContent(event.target.result);
+      if (isBinaryForGemini) {
+        const dataUrl = String(event.target.result || '');
+        const commaIdx = dataUrl.indexOf(',');
+        const base64Data = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+        const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/png');
+        setFileData({ mimeType, data: base64Data });
+        setFileContent('');
+      } else {
+        setFileContent(String(event.target.result || ''));
+        setFileData(null);
+      }
       setMessages((prev) => [
         ...prev,
-        { sender: 'ai', text: `📁 แนบไฟล์/รูปภาพ "${file.name}" เรียบร้อยแล้ว พิมพ์ข้อความสั่งการต่อได้เลยครับ!`, sources: [] }
+        { sender: 'ai', text: `📁 แนบไฟล์/รูปภาพ "${file.name}" เรียบร้อยแล้ว พิมพ์ข้อความสั่งการต่อได้เลยครับ!`, sources: [], timestamp: Date.now(), isNotice: true }
       ]);
     };
 
-    if (file.type.startsWith('image/')) {
+    if (isBinaryForGemini) {
       reader.readAsDataURL(file);
     } else {
       reader.readAsText(file);
@@ -502,13 +563,14 @@ export default function MoonAssistantChat() {
   const handleAddWatchlist = (e) => {
     e.preventDefault();
     if (!newAsset.name || !newAsset.price) return;
-    const updated = [...watchlist, { ...newAsset, name: newAsset.name.toUpperCase(), alerted: false, triggered: false }];
+    const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const updated = [...watchlist, { ...newAsset, id: itemId, name: newAsset.name.toUpperCase(), alerted: false, triggered: false }];
     setWatchlist(updated);
     localStorage.setItem('moon_watchlist', JSON.stringify(updated));
     setNewAsset({ name: '', condition: '<=', price: '', reason: '' });
     setMessages((prev) => [
       ...prev,
-      { sender: 'ai', text: `🎯 ตั้งระบบเรดาร์ติดตามราคา ${newAsset.name.toUpperCase()} (${newAsset.condition} ${newAsset.price}) เรียบร้อยครับ!`, sources: [] }
+      { sender: 'ai', text: `🎯 ตั้งระบบเรดาร์ติดตามราคา ${newAsset.name.toUpperCase()} (${newAsset.condition} ${newAsset.price}) เรียบร้อยครับ!`, sources: [], timestamp: Date.now(), isNotice: true }
     ]);
   };
 
@@ -526,8 +588,8 @@ export default function MoonAssistantChat() {
 
   const handleExportData = () => {
     const backupData = {
-      chat_history: JSON.parse(localStorage.getItem('moon_chat_history') || '[]'),
-      watchlist: JSON.parse(localStorage.getItem('moon_watchlist') || '[]'),
+      chat_history: safeParseJson(localStorage.getItem('moon_chat_history'), []),
+      watchlist: safeParseJson(localStorage.getItem('moon_watchlist'), []),
       custom_prompt: localStorage.getItem('moon_custom_prompt') || ''
     };
     const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
@@ -536,25 +598,28 @@ export default function MoonAssistantChat() {
     a.href = url;
     a.download = `moon-assistant-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleImportData = (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target.result);
-        if (parsed.chat_history) {
+        if (!parsed || typeof parsed !== 'object') throw new Error('invalid');
+        if (Array.isArray(parsed.chat_history)) {
           localStorage.setItem('moon_chat_history', JSON.stringify(parsed.chat_history));
+          localStorage.setItem('moon_chat_timestamp', Date.now().toString());
           setMessages(parsed.chat_history);
         }
-        if (parsed.watchlist) {
+        if (Array.isArray(parsed.watchlist)) {
           localStorage.setItem('moon_watchlist', JSON.stringify(parsed.watchlist));
           setWatchlist(parsed.watchlist);
         }
-        if (parsed.custom_prompt !== undefined) {
+        if (typeof parsed.custom_prompt === 'string') {
           localStorage.setItem('moon_custom_prompt', parsed.custom_prompt);
           setCustomPrompt(parsed.custom_prompt);
         }
@@ -939,7 +1004,7 @@ export default function MoonAssistantChat() {
         {activeTab === 'news' && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', width: '100%', maxWidth: '500px' }}>
             <h4 style={{ color: '#fbbf24', fontSize: '14px', fontWeight: 500, marginBottom: '4px' }}>ข่าวสารพอร์ต</h4>
-            <button onClick={() => { handleTabChange('chat'); triggerBackendAction('news_analysis', 'วิเคราะห์ภูมิรัฐศาสตร์โลกที่มีผลต่อพร์อต', { newsTopic: 'geopolitics' }); }} style={{ textAlign: 'left', width: '100%', padding: '12px 16px', backgroundColor: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', cursor: 'pointer', fontSize: '13.5px' }}>
+            <button onClick={() => { handleTabChange('chat'); triggerBackendAction('news_analysis', 'วิเคราะห์ภูมิรัฐศาสตร์โลกที่มีผลต่อพอร์ต', { newsTopic: 'geopolitics' }); }} style={{ textAlign: 'left', width: '100%', padding: '12px 16px', backgroundColor: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', cursor: 'pointer', fontSize: '13.5px' }}>
               ภูมิรัฐศาสตร์โลก
             </button>
             <button onClick={() => { handleTabChange('chat'); triggerBackendAction('news_analysis', 'วิเคราะห์เศรษฐกิจมหภาคที่มีผลต่อพอร์ต', { newsTopic: 'economy' }); }} style={{ textAlign: 'left', width: '100%', padding: '12px 16px', backgroundColor: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', cursor: 'pointer', fontSize: '13.5px' }}>
@@ -972,6 +1037,7 @@ export default function MoonAssistantChat() {
                 </select>
                 <input 
                   type="number" 
+                  step="any"
                   placeholder="ราคาเป้าหมาย" 
                   value={newAsset.price} 
                   onChange={(e) => setNewAsset({...newAsset, price: e.target.value})} 
@@ -997,7 +1063,7 @@ export default function MoonAssistantChat() {
                   <div style={{ fontSize: '12.5px', color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, display: 'flex', alignItems: 'center', gap: '6px' }}>
                     {item.triggered && (
                       <span className="shaking-bell" title="แจ้งเตือนราคาถึงเป้าหมาย">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                           <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                         </svg>
@@ -1008,7 +1074,18 @@ export default function MoonAssistantChat() {
                     {item.reason && <span style={{ color: '#94a3b8' }}>- {item.reason}</span>}
                   </div>
                   <button onClick={() => {
-                    const filtered = watchlist.filter(w => w.name !== item.name);
+                    let removed = false;
+                    const filtered = watchlist.filter((w) => {
+                      if (removed) return true;
+                      const isMatch = item.id
+                        ? w.id === item.id
+                        : w.name === item.name && w.condition === item.condition && String(w.price) === String(item.price) && (w.reason || '') === (item.reason || '');
+                      if (isMatch) {
+                        removed = true;
+                        return false;
+                      }
+                      return true;
+                    });
                     setWatchlist(filtered);
                     localStorage.setItem('moon_watchlist', JSON.stringify(filtered));
                   }} style={{ color: '#fca5a5', background: 'transparent', border: 'none', fontSize: '12px', cursor: 'pointer', flexShrink: 0 }}>ลบ</button>
@@ -1043,8 +1120,9 @@ export default function MoonAssistantChat() {
 
             <button onClick={() => { 
               localStorage.removeItem('moon_chat_history'); 
+              localStorage.removeItem('moon_chat_timestamp');
               setMessages([]); 
-              alert('เคลียร์ประวัติแชทเรียบร้อยแล้วค่ะ!'); 
+              alert('เคลียร์ประวัติแชทเรียบร้อยแล้วครับ!'); 
             }} style={{ padding: '10px 14px', backgroundColor: 'transparent', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.4)', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', width: '100%' }}>
               เคลียร์ประวัติแชททั้งหมด
             </button>
@@ -1107,15 +1185,15 @@ export default function MoonAssistantChat() {
               }}
             />
             
-            <button type="submit" style={{
-              backgroundColor: '#fbbf24',
+            <button type="submit" disabled={loading} style={{
+              backgroundColor: loading ? '#94a3b8' : '#fbbf24',
               color: '#030712',
               fontWeight: 600,
               border: 'none',
               padding: '0 16px',
               height: '40px',
               borderRadius: '10px',
-              cursor: 'pointer',
+              cursor: loading ? 'not-allowed' : 'pointer',
               fontSize: '13.5px',
               flexShrink: 0
             }}>

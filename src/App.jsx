@@ -417,22 +417,6 @@ const getCurrentSlotDate = (now = new Date()) => {
   return slot >= APP_START_DATE ? slot : null;
 };
 
-const saveHistoryIfNeeded = async (list, rate) => {
-  const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
-  
-  const slot = getCurrentSlotDate();
-  if (slot) {
-    const rest = (historyRef.current || []).filter((p) => p && p.date !== slot);
-    await saveHistory([...rest, buildHistoryPoint(slot, list, rate, tc, ca)]);
-  }
-
-  const yr = String(new Date().getFullYear());
-  if (`${yr}-12-31` >= APP_START_DATE) {
-    const restY = (yearlyHistoryRef.current || []).filter((p) => p && String(p.date).slice(0, 4) !== yr);
-    await saveYearlyHistory([...restY, buildHistoryPoint(`${yr}-12-31`, list, rate, tc, ca)]);
-  }
-};
-
 export default function PortfolioApp() {
   const [activeTab, setActiveTab] = useState(3);
   const [holdings, setHoldings] = useState([]);
@@ -556,11 +540,11 @@ export default function PortfolioApp() {
   useEffect(() => { load(); }, []);
 
  useEffect(() => {
-  if (loading) return;
+  if (loading || loadError) return;
   saveHistoryIfNeeded(holdingsRef.current, fxRateRef.current); // บันทึกก่อน แม้ไม่มี Backend
   runAutoPriceUpdate();                                         // ถ้าดึงราคาได้ จะเขียนทับด้วยราคาใหม่
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [loading]);
+}, [loading, loadError]);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
 
@@ -672,6 +656,22 @@ export default function PortfolioApp() {
     setYearlyHistory(pruned);
     try { await window.storage.set('portfolio-yearly-history', JSON.stringify(pruned), false); }
     catch (e) { showToast('บันทึกประวัติรายปีไม่สำเร็จ'); }
+  };
+
+  const saveHistoryIfNeeded = async (list, rate) => {
+    const { totalCapital: tc, cashAdjTotal: ca } = cashCtxRef.current;
+
+    const slot = getCurrentSlotDate();
+    if (slot) {
+      const rest = (historyRef.current || []).filter((p) => p && p.date !== slot);
+      await saveHistory([...rest, buildHistoryPoint(slot, list, rate, tc, ca)]);
+    }
+
+    const yr = String(new Date().getFullYear());
+    if (`${yr}-12-31` >= APP_START_DATE) {
+      const restY = (yearlyHistoryRef.current || []).filter((p) => p && String(p.date).slice(0, 4) !== yr);
+      await saveYearlyHistory([...restY, buildHistoryPoint(`${yr}-12-31`, list, rate, tc, ca)]);
+    }
   };
 
   const saveLedger = async (next) => {
@@ -1238,23 +1238,21 @@ const historyYearlyIndependent = useMemo(() => {
       const next = { ...updateDraft };
       const failedNames = [];
       let okCount = 0;
-      let currentFx = typeof fxRate === 'number' ? fxRate : 1; 
+      let currentFx = typeof fxRate === 'number' ? fxRate : 1;
+      const fxResult = (data.results || []).find((r) => r && r.id === '__fx__');
+      if (fxResult && typeof fxResult.price === 'number') {
+        setFxRate(fxResult.price);
+        setFxDraft(String(fxResult.price));
+        window.storage.set('fx-usdthb', String(fxResult.price), false).catch(() => {});
+        currentFx = fxResult.price;
+      }
       (data.results || []).forEach((r) => {
-        if (!r) return;
-        if (r.id === '__fx__') {
-          if (typeof r.price === 'number') {
-            setFxRate(r.price);
-            setFxDraft(String(r.price));
-            window.storage.set('fx-usdthb', String(r.price), false).catch(() => {});
-            currentFx = r.price; 
-          }
-          return;
-        }
+        if (!r || r.id === '__fx__') return;
         if (typeof r.price === 'number') {
           okCount++;
           const holding = eligible.find((x) => x && x.id === r.id);
           let updatedPrice = r.price;
-          if (holding && holding.type === 'crypto' && holding.currency === 'THB') { updatedPrice = r.price *currentFx; }
+          if (holding && holding.type === 'crypto' && holding.currency === 'THB') { updatedPrice = r.price * currentFx; }
           next[r.id] = String(updatedPrice);
         } else {
           const h = eligible.find((x) => x && x.id === r.id);
@@ -1284,7 +1282,7 @@ const historyYearlyIndependent = useMemo(() => {
     const isDirectFee = checkIsDirectFee(form.type, form.instrumentType);
     const excludeFeeFromCost = isFeeExcludedFromAssetCost(form.type, instrumentType);
 
-    const isForeignOrGoldOrEtf = form.type === 'foreign_stock' || form.type === 'gold' || instrumentType === 'etf';
+    const isForeignOrGoldOrEtf = form.type === 'foreign_stock' || form.type === 'gold' || instrumentType === 'etf' || (form.currency === 'USD' && instrumentType !== 'dr');
     const enteredTradeFx = parseFloat(form.tradeFx);
     const customFx = isForeignOrGoldOrEtf && !isNaN(enteredTradeFx) && enteredTradeFx > 0 ? enteredTradeFx : fxRate;
 
@@ -1931,7 +1929,7 @@ const historyYearlyIndependent = useMemo(() => {
   const searchFilteredAssetPnL = useMemo(() => {
     const q = tradeSearchQuery.trim().toLowerCase();
     if (!q) return null;
-    const matchingLogs = (tradeLogs || []).filter((log) => log && (log.assetName || '').toLowerCase().includes(q));
+    const matchingLogs = (tradeLogs || []).filter((log) => log && log.action === 'sell' && (log.assetName || '').toLowerCase().includes(q));
     if (matchingLogs.length === 0) return null;
     let totalPnlThb = 0;
     matchingLogs.forEach(l => {
@@ -1947,7 +1945,7 @@ const historyYearlyIndependent = useMemo(() => {
   const showTradeFxField = form.type === 'foreign_stock' || form.type === 'gold' || form.instrumentType === 'etf';
   // วาง useEffect นี้ลงในไฟล์ PortfolioApp.jsx เดิมของคุณ (เพื่อสร้างและอัปเดต Snapshot อัตโนมัติทุกครั้งที่ข้อมูลเปลี่ยน)
   useEffect(() => {
-    if (loading) return;
+    if (loading || loadError) return;
     const timer = setTimeout(() => {
       const fullTotalAssetValue = totalInvestedValue + computedCash;
       const snapshot = {
