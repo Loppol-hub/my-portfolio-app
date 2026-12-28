@@ -12,7 +12,8 @@ export default function MoonAssistantChat() {
   const [portfolioHoldings, setPortfolioHoldings] = useState([]);
 
   const [watchlist, setWatchlist] = useState([]);
-  const [newAsset, setNewAsset] = useState({ name: '', condition: '<=', price: '', reason: '' });
+  const [newAsset, setNewAsset] = useState({ name: '', market: 'th', condition: '<=', price: '', reason: '' });
+  const [checkingWatchlist, setCheckingWatchlist] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
   
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -22,6 +23,7 @@ export default function MoonAssistantChat() {
   const [copiedIndex, setCopiedIndex] = useState(null);
 
   const hasLoadedChatRef = useRef(false);
+  const externalPriceCacheRef = useRef({ fetchedAt: 0, prices: {} });
   const chatContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -240,10 +242,99 @@ export default function MoonAssistantChat() {
     }
   };
 
-  // ฟังก์ชันตรวจสอบราคา Watchlist เทียบกับข้อมูลในพอร์ต
-  const checkWatchlistAlerts = (holdingsList, currentWatchlist) => {
-    if (!holdingsList || holdingsList.length === 0 || !currentWatchlist || currentWatchlist.length === 0) return currentWatchlist;
-    
+  const getPriceBackendUrl = async () => {
+    try {
+      if (window.storage && typeof window.storage.get === 'function') {
+        const res = await window.storage.get('backend-url', false);
+        if (res && res.value && res.value.trim()) return res.value.trim();
+      }
+    } catch (e) {}
+    const fromLs = localStorage.getItem('pf:backend-url');
+    if (fromLs && fromLs.trim()) return fromLs.trim();
+    return 'https://portfolio-price-backend.vercel.app/api/prices';
+  };
+
+  const findMatchedHolding = (holdingsList, itemName) => {
+    if (!Array.isArray(holdingsList) || holdingsList.length === 0 || !itemName) return null;
+    return (
+      holdingsList.find(h => {
+        const hName = String(h.name || '').trim().toUpperCase();
+        const hTicker = String(h.ticker || '').trim().toUpperCase();
+        return hName === itemName || hTicker === itemName;
+      }) ||
+      (itemName.length >= 3
+        ? holdingsList.find(h => {
+            const hName = String(h.name || '').trim().toUpperCase();
+            const hTicker = String(h.ticker || '').trim().toUpperCase();
+            return hName.includes(itemName) || hTicker.includes(itemName);
+          })
+        : null)
+    );
+  };
+
+  const inferWatchlistMarket = (item, itemName) => {
+    if (item && item.market) return item.market;
+    if (itemName === 'GOLD' || itemName === 'XAU') return 'gold';
+    return 'th';
+  };
+
+  const fetchExternalWatchlistPrices = async (externalItems) => {
+    if (!Array.isArray(externalItems) || externalItems.length === 0) return {};
+    const priceUrl = await getPriceBackendUrl();
+    if (!priceUrl) return {};
+
+    const uniqueMap = new Map();
+    externalItems.forEach((item) => {
+      const itemName = String(item.name || '').trim().toUpperCase();
+      if (!itemName) return;
+      const market = inferWatchlistMarket(item, itemName);
+      const key = `${market}:${itemName}`;
+      if (!uniqueMap.has(key)) {
+        uniqueMap.set(key, { id: key, ticker: itemName, market });
+      }
+    });
+
+    const reqItems = Array.from(uniqueMap.values());
+    const nextPrices = { ...externalPriceCacheRef.current.prices };
+
+    for (let i = 0; i < reqItems.length; i += 50) {
+      const chunk = reqItems.slice(i, i + 50);
+      try {
+        const res = await fetch(priceUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: chunk })
+        });
+        if (!res.ok) continue;
+        const data = await res.json();
+        (data.results || []).forEach((r) => {
+          if (r && typeof r.price === 'number' && r.price > 0) {
+            nextPrices[r.id] = r.price;
+          }
+        });
+      } catch (e) {}
+    }
+
+    externalPriceCacheRef.current = { fetchedAt: Date.now(), prices: nextPrices };
+    return nextPrices;
+  };
+
+  // ฟังก์ชันตรวจสอบราคา Watchlist (รองรับทั้งสินทรัพย์ในพอร์ตและนอกพอร์ต)
+  const checkWatchlistAlerts = async (holdingsList, currentWatchlist, forceExternalFetch = false) => {
+    if (!Array.isArray(currentWatchlist) || currentWatchlist.length === 0) return currentWatchlist;
+
+    const safeHoldings = Array.isArray(holdingsList) ? holdingsList : [];
+    const externalItems = currentWatchlist.filter((item) => {
+      const itemName = String(item?.name || '').trim().toUpperCase();
+      return itemName && !findMatchedHolding(safeHoldings, itemName);
+    });
+
+    let externalPrices = externalPriceCacheRef.current.prices;
+    const isCacheStale = Date.now() - externalPriceCacheRef.current.fetchedAt >= 60000;
+    if (externalItems.length > 0 && (forceExternalFetch || isCacheStale)) {
+      externalPrices = await fetchExternalWatchlistPrices(externalItems);
+    }
+
     let newMessages = [];
     let stateChanged = false;
 
@@ -251,27 +342,24 @@ export default function MoonAssistantChat() {
       const itemName = String(item.name || '').trim().toUpperCase();
       if (!itemName) return item;
 
-      const matchedHolding =
-        holdingsList.find(h => {
-          const hName = String(h.name || '').trim().toUpperCase();
-          const hTicker = String(h.ticker || '').trim().toUpperCase();
-          return hName === itemName || hTicker === itemName;
-        }) ||
-        (itemName.length >= 3
-          ? holdingsList.find(h => {
-              const hName = String(h.name || '').trim().toUpperCase();
-              const hTicker = String(h.ticker || '').trim().toUpperCase();
-              return hName.includes(itemName) || hTicker.includes(itemName);
-            })
-          : null);
+      const matchedHolding = findMatchedHolding(safeHoldings, itemName);
+      const market = inferWatchlistMarket(item, itemName);
+      const extKey = `${market}:${itemName}`;
+      const currentPrice = matchedHolding
+        ? parseFloat(matchedHolding.currentPrice || matchedHolding.price || matchedHolding.close || 0)
+        : parseFloat(externalPrices[extKey] || item.lastPrice || 0);
 
-      if (matchedHolding) {
-        const currentPrice = parseFloat(matchedHolding.currentPrice || matchedHolding.price || matchedHolding.close || 0);
+      if (currentPrice > 0 && item.lastPrice !== currentPrice) {
+        item = { ...item, lastPrice: currentPrice };
+        stateChanged = true;
+      }
+
+      if (currentPrice > 0) {
         const targetPrice = parseFloat(item.price || 0);
         const condition = item.condition || '<=';
 
         let isConditionMet = false;
-        if (currentPrice > 0 && targetPrice > 0) {
+        if (targetPrice > 0) {
           if (condition === '<=' && currentPrice <= targetPrice) {
             isConditionMet = true;
           } else if (condition === '>=' && currentPrice >= targetPrice) {
@@ -285,7 +373,8 @@ export default function MoonAssistantChat() {
             item = { ...item, triggered: true };
           }
           if (!item.alerted) {
-            newMessages.push(`🚨 แจ้งเตือน Watchlist: สินทรัพย์ [${item.name}] ราคาปัจจุบันอยู่ที่ ${currentPrice} (${condition} ${targetPrice}) ${item.reason ? `เหตุผล: ${item.reason}` : ''}`);
+            const sourceTag = matchedHolding ? '' : ' [นอกพอร์ต]';
+            newMessages.push(`🚨 แจ้งเตือน Watchlist${sourceTag}: สินทรัพย์ [${item.name}] ราคาปัจจุบันอยู่ที่ ${currentPrice} (${condition} ${targetPrice}) ${item.reason ? `เหตุผล: ${item.reason}` : ''}`);
             item = { ...item, alerted: true };
             stateChanged = true;
           }
@@ -313,15 +402,15 @@ export default function MoonAssistantChat() {
     return updatedWatchlist;
   };
 
-  const loadHoldingsAsync = async () => {
+  const loadHoldingsAsync = async (forceExternalFetch = false) => {
     const holdings = await loadPortfolioHoldings();
     const currentWL = safeParseJson(localStorage.getItem('moon_watchlist'), []);
-    if (Array.isArray(currentWL) && currentWL.length > 0 && holdings.length > 0) {
-      checkWatchlistAlerts(holdings, currentWL);
+    if (Array.isArray(currentWL) && currentWL.length > 0) {
+      await checkWatchlistAlerts(holdings, currentWL, forceExternalFetch);
     }
   };
 
-  // ตรวจสอบราคาอัตโนมัติทันทีที่คอมโพเนนต์โหลด และเช็คซ้ำทุกๆ 10 วินาที 
+  // ตรวจสอบราคาอัตโนมัติทันทีที่คอมโพเนนต์โหลด และเช็คซ้ำทุกๆ 10 วินาที (ราคานอกพอร์ตดึงใหม่ทุก 60 วินาที)
   useEffect(() => {
     loadHoldingsAsync();
     const savedWatchlist = safeParseJson(localStorage.getItem('moon_watchlist'), []);
@@ -332,10 +421,10 @@ export default function MoonAssistantChat() {
     const interval = setInterval(async () => {
       const holdings = await loadPortfolioHoldings();
       const currentWL = safeParseJson(localStorage.getItem('moon_watchlist'), []);
-      if (Array.isArray(currentWL) && currentWL.length > 0 && holdings.length > 0) {
-        checkWatchlistAlerts(holdings, currentWL);
+      if (Array.isArray(currentWL) && currentWL.length > 0) {
+        await checkWatchlistAlerts(holdings, currentWL);
       }
-    }, 10000); // 
+    }, 10000);
 
     return () => clearInterval(interval);
   }, []);
@@ -572,18 +661,38 @@ export default function MoonAssistantChat() {
     }
   };
 
-  const handleAddWatchlist = (e) => {
+  const handleAddWatchlist = async (e) => {
     e.preventDefault();
     if (!newAsset.name || !newAsset.price) return;
     const itemId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const updated = [...watchlist, { ...newAsset, id: itemId, name: newAsset.name.toUpperCase(), alerted: false, triggered: false }];
+    const cleanName = newAsset.name.trim().toUpperCase();
+    const newItem = {
+      ...newAsset,
+      id: itemId,
+      name: cleanName,
+      market: newAsset.market || 'th',
+      alerted: false,
+      triggered: false
+    };
+    const updated = [...watchlist, newItem];
     setWatchlist(updated);
     localStorage.setItem('moon_watchlist', JSON.stringify(updated));
-    setNewAsset({ name: '', condition: '<=', price: '', reason: '' });
+    setNewAsset({ name: '', market: newAsset.market || 'th', condition: '<=', price: '', reason: '' });
     setMessages((prev) => [
       ...prev,
-      { sender: 'ai', text: `🎯 ตั้งระบบเรดาร์ติดตามราคา ${newAsset.name.toUpperCase()} (${newAsset.condition} ${newAsset.price}) เรียบร้อยครับ!`, sources: [], timestamp: Date.now(), isNotice: true }
+      { sender: 'ai', text: `🎯 ตั้งระบบเรดาร์ติดตามราคา ${cleanName} (${newItem.condition} ${newItem.price}) เรียบร้อยครับ!`, sources: [], timestamp: Date.now(), isNotice: true }
     ]);
+    await checkWatchlistAlerts(portfolioHoldings, updated, true);
+  };
+
+  const handleManualWatchlistCheck = async () => {
+    if (checkingWatchlist) return;
+    setCheckingWatchlist(true);
+    try {
+      await loadHoldingsAsync(true);
+    } finally {
+      setCheckingWatchlist(false);
+    }
   };
 
   const handleTabChange = (tabKey) => {
@@ -1029,14 +1138,27 @@ export default function MoonAssistantChat() {
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px', width: '100%', maxWidth: '500px' }}>
             <h4 style={{ color: '#fbbf24', fontSize: '14px', fontWeight: 500 }}>Watchlist</h4>
             <form onSubmit={handleAddWatchlist} style={{ display: 'flex', flexDirection: 'column', gap: '8px', backgroundColor: 'transparent', padding: '0', width: '100%' }}>
-              <input 
-                type="text" 
-                placeholder="ชื่อสินทรัพย์ (เช่น PTT หรือ BTC)" 
-                value={newAsset.name} 
-                onChange={(e) => setNewAsset({...newAsset, name: e.target.value.toUpperCase()})} 
-                style={{ padding: '10px 12px', backgroundColor: 'transparent', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px', width: '100%' }} 
-                required 
-              />
+              <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
+                <input 
+                  type="text" 
+                  placeholder="ชื่อ/Ticker (เช่น PTT, NVDA, BTC)" 
+                  value={newAsset.name} 
+                  onChange={(e) => setNewAsset({...newAsset, name: e.target.value.toUpperCase()})} 
+                  style={{ flex: 1, padding: '10px 12px', backgroundColor: 'transparent', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#fff', fontSize: '13px' }} 
+                  required 
+                />
+                <select
+                  value={newAsset.market || 'th'}
+                  onChange={(e) => setNewAsset({ ...newAsset, market: e.target.value })}
+                  style={{ padding: '10px 8px', backgroundColor: '#030712', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: '#94a3b8', fontSize: '12.5px' }}
+                  title="ตลาดที่ใช้ดึงราคา (สำหรับหุ้นนอกพอร์ต)"
+                >
+                  <option value="th">หุ้นไทย (THB)</option>
+                  <option value="us">หุ้นนอก/ETF (USD)</option>
+                  <option value="crypto">คริปโต (USD)</option>
+                  <option value="gold">ทองคำ (USD)</option>
+                </select>
+              </div>
               
               <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
                 <select 
@@ -1069,9 +1191,23 @@ export default function MoonAssistantChat() {
             </form>
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px', width: '100%', marginTop: '6px' }}>
-              <span style={{ color: '#94a3b8', fontSize: '12px' }}>รายการเฝ้าระวัง:</span>
-              {sortedWatchlist.length === 0 ? <p style={{ color: '#64748b', fontSize: '12px' }}>ยังไม่มีรายการ</p> : sortedWatchlist.map((item, idx) => (
-                <div key={idx} style={{ padding: '10px 12px', backgroundColor: item.triggered ? 'rgba(251, 191, 36, 0.08)' : 'transparent', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid rgba(255,255,255,0.08)', width: '100%', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span style={{ color: '#94a3b8', fontSize: '12px' }}>รายการเฝ้าระวัง:</span>
+                {watchlist.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleManualWatchlistCheck}
+                    disabled={checkingWatchlist}
+                    style={{ background: 'transparent', border: '1px solid rgba(251, 191, 36, 0.35)', color: '#fbbf24', borderRadius: '6px', padding: '4px 8px', fontSize: '11.5px', cursor: checkingWatchlist ? 'wait' : 'pointer' }}
+                  >
+                    {checkingWatchlist ? 'กำลังเช็ก...' : '🔄 เช็กราคาตอนนี้'}
+                  </button>
+                )}
+              </div>
+              {sortedWatchlist.length === 0 ? <p style={{ color: '#64748b', fontSize: '12px' }}>ยังไม่มีรายการ</p> : sortedWatchlist.map((item, idx) => {
+                const inPortfolio = !!findMatchedHolding(portfolioHoldings, String(item.name || '').trim().toUpperCase());
+                return (
+                <div key={item.id || idx} style={{ padding: '10px 12px', backgroundColor: item.triggered ? 'rgba(251, 191, 36, 0.08)' : 'transparent', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid rgba(255,255,255,0.08)', width: '100%', gap: '8px' }}>
                   <div style={{ fontSize: '12.5px', color: '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, display: 'flex', alignItems: 'center', gap: '6px' }}>
                     {item.triggered && (
                       <span className="shaking-bell" title="แจ้งเตือนราคาถึงเป้าหมาย">
@@ -1083,6 +1219,8 @@ export default function MoonAssistantChat() {
                     )}
                     <span style={{ fontWeight: 600, color: '#fde047' }}>{item.name}</span>
                     <span style={{ color: '#94a3b8' }}>({item.condition || '<='} {item.price})</span>
+                    {!inPortfolio && <span style={{ color: '#38bdf8', fontSize: '11px' }}>[นอกพอร์ต]</span>}
+                    {item.lastPrice > 0 && <span style={{ color: '#64748b', fontSize: '11px' }}>ล่าสุด {item.lastPrice}</span>}
                     {item.reason && <span style={{ color: '#94a3b8' }}>- {item.reason}</span>}
                   </div>
                   <button onClick={() => {
@@ -1102,7 +1240,8 @@ export default function MoonAssistantChat() {
                     localStorage.setItem('moon_watchlist', JSON.stringify(filtered));
                   }} style={{ color: '#fca5a5', background: 'transparent', border: 'none', fontSize: '12px', cursor: 'pointer', flexShrink: 0 }}>ลบ</button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
