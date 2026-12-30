@@ -2707,13 +2707,19 @@ const historyYearlyIndependent = useMemo(() => {
 
               {/* 1. การ์ดสัดส่วนสินทรัพย์รวม */}
               <div className="pf-hero" style={{ background: '#111827', padding: '20px', borderRadius: '16px', border: '1px solid var(--divider)', position: 'relative' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <div className="pf-hero-label" style={{ margin: 0 }}>สัดส่วนสินทรัพย์รวม</div>
                   <div className="pf-updated" style={{ whiteSpace: 'nowrap' }}>
                     อัปเดตล่าสุด: {lastUpdated ? thaiDateAD(lastUpdated) : 'ยังไม่มีการอัปเดต'}
                   </div>
                 </div>
-
+                {holdings.length > 0 && (
+                  <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px solid var(--divider)' }}>
+                    <div className="pf-hero-value pf-mono" style={{ fontSize: '44px' }}>
+                      ฿{fmt(displayTotalValue, 2)}
+                    </div>
+                  </div>
+                )}
                 {holdings.length === 0 ? (
                   <div className="pf-empty" style={{ border: 'none', padding: '20px 0' }}>
                     <div>ยังไม่มีสินทรัพย์ในพอร์ต</div>
