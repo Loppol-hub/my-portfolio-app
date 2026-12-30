@@ -1204,7 +1204,7 @@ export default function MoonAssistantChat() {
                       color: '#1A1400',
                       border: 'none',
                       borderRadius: '12px',
-                      padding: '8px 16px',
+                      padding: '6px 12px',
                       fontSize: '12.5px',
                       fontWeight: 600,
                       display: 'flex',
