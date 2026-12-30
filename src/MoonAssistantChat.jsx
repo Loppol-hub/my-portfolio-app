@@ -1214,7 +1214,7 @@ export default function MoonAssistantChat() {
                       opacity: checkingWatchlist ? 0.7 : 1
                     }}
                   >
-                    <RefreshCw size={14} /> {checkingWatchlist ? 'กำลังเช็ก...' : 'เช็กราคาตอนนี้'}
+                    <RefreshCw size={14} /> {checkingWatchlist ? 'กำลังเช็ก...' : 'เช็กราคา'}
                   </button>
                 )}
               </div>
