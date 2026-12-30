@@ -939,11 +939,11 @@ export default function PortfolioApp() {
   }, [enriched, excludedTypes]);
 
   const heroProfitAmount = useMemo(() => {
-    return visibleInvestedGain + profitAdjTotal;
-  }, [visibleInvestedGain, profitAdjTotal]);
+    return visibleInvestedGain + profitAdjTotal + rebalanceTotal;
+  }, [visibleInvestedGain, profitAdjTotal, rebalanceTotal]);
 
   const heroProfitPct = useMemo(() => {
-    const base = totalCapital > 0 ? totalCapital : visibleInvestedCost;
+  const base = totalCapital > 0 ? totalCapital : visibleInvestedCost;
     return base > 0 ? (heroProfitAmount / base) * 100 : null;
   }, [heroProfitAmount, totalCapital, visibleInvestedCost]);
 
