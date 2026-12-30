@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 export default function MoonAssistantChat() {
   const [isOpen, setIsOpen] = useState(false);
@@ -1198,9 +1199,22 @@ export default function MoonAssistantChat() {
                     type="button"
                     onClick={handleManualWatchlistCheck}
                     disabled={checkingWatchlist}
-                    style={{ background: 'transparent', border: '1px solid rgba(251, 191, 36, 0.35)', color: '#fbbf24', borderRadius: '6px', padding: '4px 8px', fontSize: '11.5px', cursor: checkingWatchlist ? 'wait' : 'pointer' }}
+                    style={{
+                      background: '#fbbf24',
+                      color: '#1A1400',
+                      border: 'none',
+                      borderRadius: '12px',
+                      padding: '8px 16px',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      cursor: checkingWatchlist ? 'wait' : 'pointer',
+                      opacity: checkingWatchlist ? 0.7 : 1
+                    }}
                   >
-                    {checkingWatchlist ? 'กำลังเช็ก...' : '🔄 เช็กราคาตอนนี้'}
+                    <RefreshCw size={14} /> {checkingWatchlist ? 'กำลังเช็ก...' : 'เช็กราคาตอนนี้'}
                   </button>
                 )}
               </div>
